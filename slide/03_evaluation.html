@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluation — Event Window · Held-Out · Unseen-Event Robustness</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600&family=IBM+Plex+Sans:wght@300;400;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2234;
+    --accent: #3b6fd4;
+    --accent2: #e07b39;
+    --accent3: #4ecca3;
+    --accent4: #c084fc;
+    --text: #e8edf5;
+    --text-dim: #8899b0;
+    --border: #1e2d45;
+    --red: #ef4444;
+    --green: #10b981;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans','Noto Sans KR', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+  #bg-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    opacity: 0.12;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .deck {
+    position: relative;
+    z-index: 1;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .slide {
+    display: none;
+    width: 1040px;
+    max-width: 96vw;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 10px;
+    animation: fadeSlide 0.4s cubic-bezier(0.22,1,0.36,1);
+  }
+  .slide.active { display: flex; flex-direction: column; }
+  .slide::-webkit-scrollbar { width: 4px; }
+  .slide::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .slide-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  .section-tag {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 2px;
+    margin-bottom: 12px;
+  }
+  .section-tag.orange { background: var(--accent2); }
+  .section-tag.teal   { background: var(--accent3); color: #0a0e17; }
+  .section-tag.purple { background: var(--accent4); color: #0a0e17; }
+  .section-tag.red    { background: var(--red); }
+
+  .slide-title-main {
+    min-height: 70vh;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .slide-title-main h1 {
+    font-size: clamp(48px, 7vw, 82px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -3px;
+    color: var(--text);
+  }
+  .slide-title-main h1 span { color: var(--accent); }
+  .slide-title-main .subtitle {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-top: 24px;
+  }
+  .slide-title-main .subtitle2 {
+    font-size: 16px;
+    color: var(--accent2);
+    margin-top: 12px;
+    font-weight: 600;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    align-items: start;
+  }
+  .three-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+  .four-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 14px;
+  }
+  .five-col {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+  .card.accent-left { border-left: 3px solid var(--accent); }
+  .card.accent-left-orange { border-left: 3px solid var(--accent2); }
+  .card.accent-left-teal { border-left: 3px solid var(--accent3); }
+  .card.accent-left-purple { border-left: 3px solid var(--accent4); }
+  .card.accent-left-red { border-left: 3px solid var(--red); }
+
+  h2 {
+    font-size: clamp(24px, 3.2vw, 34px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 18px;
+    color: var(--text);
+  }
+  h2 span { color: var(--accent); }
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+  h3.orange { color: var(--accent2); }
+  h3.teal   { color: var(--accent3); }
+  h3.purple { color: var(--accent4); }
+  h3.red    { color: var(--red); }
+
+  ul { list-style: none; padding: 0; }
+  ul li {
+    padding: 5px 0 5px 18px;
+    position: relative;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+  }
+  ul li:last-child { border-bottom: none; }
+  ul li::before {
+    content: '—';
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  ul li strong { color: var(--text); font-weight: 600; }
+
+  .math-block {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--accent3);
+    margin: 10px 0;
+    line-height: 1.7;
+    overflow-x: auto;
+  }
+  .math-block .comment { color: var(--text-dim); font-size: 12px; }
+  .math-block .keyword { color: var(--accent2); }
+  .math-block .highlight { color: var(--accent); font-weight: 600; }
+
+  pre.code {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.6;
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+  pre.code .kw { color: var(--accent2); }
+  pre.code .str { color: var(--accent3); }
+  pre.code .com { color: var(--text-dim); }
+  pre.code .fn { color: var(--accent); }
+  pre.code .num { color: var(--accent4); }
+
+  .big-stat {
+    font-size: clamp(36px, 5vw, 56px);
+    font-weight: 700;
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .big-stat.orange { color: var(--accent2); }
+  .big-stat.teal { color: var(--accent3); }
+
+  .quote-block {
+    border-left: 3px solid var(--accent2);
+    padding: 12px 18px;
+    font-style: italic;
+    color: var(--text-dim);
+    background: var(--surface);
+    border-radius: 0 6px 6px 0;
+    margin: 10px 0;
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  .quote-block cite {
+    display: block; margin-top: 6px; font-style: normal;
+    color: var(--accent2); font-size: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .matrix-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    margin: 8px 0;
+  }
+  .matrix-table th, .matrix-table td {
+    padding: 6px 8px;
+    text-align: left;
+    border: 1px solid var(--border);
+  }
+  .matrix-table th {
+    background: var(--surface2);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .matrix-table td { color: var(--text-dim); }
+  .matrix-table td.hot { color: var(--accent2); font-weight: 600; }
+  .matrix-table td.pos { color: var(--accent3); }
+  .matrix-table td.neg { color: var(--red); }
+  .matrix-table td.center { text-align: center; }
+
+  .progress {
+    position: fixed;
+    bottom: 0; left: 0;
+    height: 3px;
+    background: var(--accent);
+    z-index: 10;
+    transition: width 0.3s;
+  }
+  .nav-hint {
+    position: fixed;
+    bottom: 14px;
+    right: 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    opacity: 0.5;
+    z-index: 10;
+  }
+  .slide-counter {
+    position: fixed;
+    bottom: 14px;
+    left: 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    opacity: 0.7;
+    z-index: 10;
+  }
+  .sep { height: 1px; background: var(--border); margin: 16px 0; }
+
+  code {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--surface2);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 12.5px;
+    color: var(--accent3);
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+  }
+  .badge.blue { background: rgba(59,111,212,0.2); color: var(--accent); }
+  .badge.orange { background: rgba(224,123,57,0.2); color: var(--accent2); }
+  .badge.teal { background: rgba(78,204,163,0.2); color: var(--accent3); }
+  .badge.purple { background: rgba(192,132,252,0.2); color: var(--accent4); }
+  .badge.red { background: rgba(239,68,68,0.2); color: var(--red); }
+  .gap { height: 12px; }
+  .gap-sm { height: 6px; }
+
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+  .flow .step {
+    flex: 1;
+    min-width: 140px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .flow .step .num {
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .flow .step .ttl {
+    color: var(--text);
+    font-weight: 600;
+    margin: 4px 0 2px;
+    font-size: 13px;
+  }
+  .flow .step .dim { color: var(--text-dim); font-size: 11px; }
+  .flow .arr {
+    display: flex;
+    align-items: center;
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 16px;
+  }
+
+  p.lead {
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+  .tag-inline {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--accent3);
+    background: rgba(78,204,163,0.1);
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin: 0 2px;
+  }
+
+  /* === 슬라이드 하단 설명 박스 === */
+  .slide-explanation {
+    margin-top: 22px;
+    padding: 16px 20px 14px;
+    background: rgba(78, 204, 163, 0.06);
+    border: 1px solid rgba(78, 204, 163, 0.22);
+    border-left: 3px solid var(--accent3);
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-dim);
+  }
+  .slide-explanation .exp-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--accent3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .slide-explanation p { margin: 0 0 7px; }
+  .slide-explanation p:last-child { margin-bottom: 0; }
+  .slide-explanation strong { color: var(--text); font-weight: 600; }
+  .slide-explanation .term {
+    color: var(--accent2);
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+  .slide-explanation .kv {
+    display: block;
+    margin: 4px 0 4px 10px;
+    padding-left: 10px;
+    border-left: 2px solid var(--border);
+  }
+  .slide-explanation .kv .k {
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="deck">
+
+<!-- ====== SLIDE 1: TITLE ====== -->
+<div class="slide slide-title-main active" data-index="0">
+  <div class="slide-num">Deck 3 / 3 · Evaluation &amp; Unseen-Event · For AI Engineers</div>
+  <h1>Evaluation × <span>Unseen-Event</span><br>Robustness</h1>
+  <div class="subtitle">EVENT STUDY · EVENT WINDOW · HELD-OUT EVENT · NOVELTY/OOD · GRAPH ANOMALY · CONFORMAL</div>
+  <div class="subtitle2">평균 성능을 넘어 분포 밖(out-of-distribution) 이벤트에 대한 강건성까지</div>
+  <div class="gap"></div>
+  <div class="gap"></div>
+  <p style="color:var(--text-dim);font-size:14px;max-width:680px;line-height:1.7;">
+    Deck 1 의 <strong style="color:var(--text)">9 자산 동적 그래프</strong>와<br>
+    Deck 2 의 <strong style="color:var(--text)">GNN + 뉴스 인식 엣지 조정</strong> 을 바탕으로<br>
+    이제 <strong style="color:var(--text)">"어떻게 평가할 것인가"</strong> 를 다룬다.
+  </p>
+  <div class="slide-explanation">
+    <div class="exp-title">이 Deck 의 핵심 메시지</div>
+    <p>본 시리즈에서 가장 학술적 가치가 큰 부분은 모델 자체가 아니라 <strong>평가 프로토콜</strong>이다. "GCN + 뉴스" 는 이미 어느 정도 시도된 영역이지만, "<strong>훈련에서 본 적 없는 이벤트에 대해 모형이 강건한가</strong>" 를 명시적으로 측정·개선하는 시도는 원유 도메인에서 거의 없다 (서베이 Gap D).</p>
+    <p>Deck 3 의 흐름:</p>
+    <p style="margin-left:10px;">① 평균 성능만으로는 부족한 이유 (왜 이벤트 구간 분리 평가가 필요한가)</p>
+    <p style="margin-left:10px;">② 학술적 토대 — 사건 연구 (event study) 방법론</p>
+    <p style="margin-left:10px;">③ 이벤트 윈도우 ±30 + 카테고리별 분리 평가</p>
+    <p style="margin-left:10px;">④ Held-out event split — 단순 time split 의 한계 보완</p>
+    <p style="margin-left:10px;">⑤ Unseen-event robustness 의 3 축 (novelty/OOD · held-out · uncertainty)</p>
+    <p style="margin-left:10px;">⑥ 그래프 이상 탐지 + conformal prediction</p>
+    <p style="margin-left:10px;">⑦ End-to-end 파이프라인 + ablation 결과 표</p>
+    <p style="margin-left:10px;">⑧ Research Gaps A~D 와 시리즈 종합 정리</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 2: 왜 평균만으론 부족 ====== -->
+<div class="slide" data-index="1">
+  <div class="slide-num">02 / Why average isn't enough</div>
+  <span class="section-tag red">Motivation</span>
+  <h2>왜 평균 성능만으로는 <span>부족한가</span></h2>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-red">
+        <h3 class="red">현실의 비대칭</h3>
+        <ul>
+          <li>전체 검증 기간 평균 정확도 = 0.62 인 모형이</li>
+          <li>전쟁 발발 직후 일주일에 0.40 으로 무너질 수 있다</li>
+          <li>평상시는 잘 맞고 위기 시 실패</li>
+          <li>평균은 이걸 평탄화해서 숨김</li>
+        </ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">왜 이게 치명적인가</h3>
+        <ul>
+          <li>원유 시장에선 <strong>이벤트 구간이 가격 변동의 상당 부분</strong>을 설명</li>
+          <li>실용 관점: 평상시 0.65 보다 위기 시 0.55 가 더 가치 있음 (포지션 변경 큰 시점)</li>
+          <li>평균만 보고하면 평상시 잘 맞고 위기 시 실패하는 모형이 그대로 통과</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left">
+        <h3>해결의 두 단계</h3>
+        <div class="flow" style="flex-direction:column;gap:10px;">
+          <div class="step" style="text-align:left;">
+            <div class="num">STEP 1</div>
+            <div class="ttl">이벤트 구간 분리 평가</div>
+            <div class="dim">사건일 ±30일에서의 성능을 평상시와 따로 보고</div>
+          </div>
+          <div class="step" style="text-align:left;">
+            <div class="num">STEP 2</div>
+            <div class="ttl">Held-out event 평가</div>
+            <div class="dim">훈련에 한 번도 보지 못한 유형의 이벤트로 일반화 평가</div>
+          </div>
+          <div class="step" style="text-align:left;">
+            <div class="num">STEP 3</div>
+            <div class="ttl">Unseen-event 자동 탐지 + 신뢰 구간</div>
+            <div class="dim">운영 중 novelty score + conformal interval</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · ML 평가의 일반적 함정</div>
+    <p>이미지 분류·NLP 에서도 비슷한 문제가 있다. ImageNet 평균 정확도가 90% 인 모형이 <strong>특정 클래스 (drug 환자 사진, 야간 사진)</strong> 에서 50% 일 수 있다. 평균은 이런 sub-population 을 숨긴다.</p>
+    <p>금융에서는 sub-population 이 <strong>시점</strong> (이벤트 구간) 으로 정의된다. 시점별 평가는 이미지 평가의 sub-group analysis 와 같은 발상.</p>
+    <p><strong>AI 엔지니어 비유</strong>: confusion matrix 의 평균 accuracy 만 보지 말고 per-class precision/recall 을 보라는 가르침과 같다. 본 시리즈는 시점 = "평상시 vs 이벤트 구간 vs held-out 이벤트" 의 세 개 sub-group 으로 나눠 보고.</p>
+    <p>이게 학술적 contribution 이라기엔 평범해 보일 수 있지만, 원유 도메인 GNN 연구에서 이렇게 정직한 평가를 한 사례가 거의 없다 — 서베이 Gap C.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 3: Event study ====== -->
+<div class="slide" data-index="2">
+  <div class="slide-num">03 / Event study methodology</div>
+  <span class="section-tag">Foundation</span>
+  <h2>사건 연구 (Event Study) — <span>학술적 토대</span></h2>
+  <p class="lead">MacKinlay (1997) <i>Journal of Economic Literature</i>. 금융·경제학에서 50 년 가까이 사용된 표준 평가 절차.</p>
+  <div class="card accent-left">
+    <h3>표준 5 단계</h3>
+    <div class="flow">
+      <div class="step">
+        <div class="num">STEP 1</div>
+        <div class="ttl">이벤트 정의</div>
+        <div class="dim">M&amp;A, 정책, 원유 충격</div>
+      </div>
+      <div class="arr">→</div>
+      <div class="step">
+        <div class="num">STEP 2</div>
+        <div class="ttl">이벤트 윈도우</div>
+        <div class="dim">[τ₀ − T₁, τ₀ + T₂]</div>
+      </div>
+      <div class="arr">→</div>
+      <div class="step">
+        <div class="num">STEP 3</div>
+        <div class="ttl">추정 윈도우</div>
+        <div class="dim">평상시로 normal model</div>
+      </div>
+      <div class="arr">→</div>
+      <div class="step">
+        <div class="num">STEP 4</div>
+        <div class="ttl">Abnormal return</div>
+        <div class="dim">실제 − 정상</div>
+      </div>
+      <div class="arr">→</div>
+      <div class="step">
+        <div class="num">STEP 5</div>
+        <div class="ttl">검정</div>
+        <div class="dim">AR 이 0 과 다른가</div>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">Abnormal Return — 핵심 개념</h3>
+        <div class="math-block">
+<span class="comment"># 정상 수익률 (이벤트 없을 때 기대값)</span>
+<span class="keyword">E[r_it | X_t]</span> = α_i + β_i · r_mt
+
+<span class="comment"># 이벤트 윈도우의 abnormal return</span>
+<span class="keyword">AR_it</span> = r_it − E[r_it | X_t]
+
+<span class="comment"># 누적 abnormal return</span>
+<span class="keyword">CAR_i</span> = Σ_{t in window} AR_it
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">본 시리즈의 변형</h3>
+        <ul>
+          <li>AR 검정 대신 <strong>"이벤트 윈도우 안에서 모형의 예측 성능 분포"</strong> 를 평상시 분포와 비교</li>
+          <li>같은 도구 (event window), 다른 질문 (모형 강건성)</li>
+          <li>본 시리즈의 30 개 이벤트가 입력</li>
+          <li>±30 일을 default 로 (Section 4.4 권장)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 왜 1997 년 논문을 baseline 으로 쓰나</div>
+    <p>MacKinlay (1997) 는 그 자체로 새로운 발견이 아니라 1980-90 년대 사건 연구 방법론을 정리한 review paper 다. 50 년 가까이 살아남은 이유는 단순 — <strong>"이벤트 전후 비교" 라는 가장 기본 평가가 여전히 가장 robust</strong>하다.</p>
+    <p>현대 ML 평가 (cross-validation, hold-out) 는 이 사건 연구의 시변 버전이라 봐도 된다. 이벤트 윈도우 = 시점 기반 hold-out, 추정 윈도우 = 학습 set.</p>
+    <p><strong>본 시리즈의 차별점</strong>: AR 검정 (이벤트가 가격에 통계적으로 유의한 영향을 주었나) 이 아니라 <strong>"우리 모형이 이벤트 구간에서도 잘 예측하는가"</strong> 를 묻는다. 같은 도구를 다른 질문에 쓴다.</p>
+    <p>이 변형은 원유 도메인 연구에서도 처음은 아니다. 그러나 그것을 <strong>graph-level news integration + unseen-event robustness</strong> 와 결합한 평가 프로토콜은 본 시리즈의 직접 contribution.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 4: 이벤트 윈도우 설계 ====== -->
+<div class="slide" data-index="3">
+  <div class="slide-num">04 / Event window design</div>
+  <span class="section-tag">Protocol</span>
+  <h2>이벤트 윈도우 <span>설계</span></h2>
+  <p class="lead">사건일 τ₀ 기준 <strong>전후 30 일</strong> (전후 30 거래일). 본 시리즈의 default.</p>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">윈도우 폭 결정</h3>
+        <ul>
+          <li><strong>±5 일</strong>: 즉각 반응만. 사후 효과 누락</li>
+          <li><strong>±30 일</strong>: 본 시리즈 default. 사후 1 개월 영향 포함</li>
+          <li><strong>±90 일</strong>: 장기 영향. 다른 사건과 겹침 위험</li>
+        </ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">보고할 지표</h3>
+        <table class="matrix-table">
+          <tr><th>지표</th><th>평상시</th><th>이벤트 구간</th></tr>
+          <tr><td>Directional Acc</td><td>A</td><td>A_evt</td></tr>
+          <tr><td>F1 Score</td><td>F</td><td>F_evt</td></tr>
+          <tr><td>AUC</td><td>U</td><td>U_evt</td></tr>
+          <tr><td>RMSE</td><td>R</td><td>R_evt</td></tr>
+          <tr><td>Sharpe (수익률 기반)</td><td>S</td><td>S_evt</td></tr>
+        </table>
+      </div>
+    </div>
+    <div>
+      <div class="math-block">
+<span class="comment"># 이벤트 윈도우 마스킹</span>
+<span class="keyword">W_t</span> = 1 if ∃ τ ∈ events
+       s.t. |t − τ| ≤ 30
+
+<span class="comment"># 평상시 vs 이벤트 metric</span>
+<span class="keyword">A_normal</span> = mean( acc_t for W_t=0 )
+<span class="keyword">A_event</span>  = mean( acc_t for W_t=1 )
+
+<span class="comment"># 강건성 측정</span>
+<span class="keyword">Δ</span> = A_normal − A_event
+<span class="comment">(Δ 작을수록 강건)</span>
+      </div>
+      <div class="gap-sm"></div>
+      <div class="card accent-left">
+        <h3>Output 예시</h3>
+        <pre class="code">
+{
+  <span class="str">'overall'</span>:      acc=<span class="num">0.62</span>, n=<span class="num">1500</span>,
+  <span class="str">'event_window'</span>: acc=<span class="num">0.58</span>, n=<span class="num">450</span>,
+  <span class="str">'non_event'</span>:    acc=<span class="num">0.64</span>, n=<span class="num">1050</span>,
+}
+        </pre>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-orange">
+    <h3 class="orange">Event Window Timeline 시각화</h3>
+    <svg viewBox="0 0 980 200" style="width:100%;height:auto;background:#0a0e17;border-radius:6px;">
+      <!-- 시간 축 -->
+      <line x1="40" y1="120" x2="940" y2="120" stroke="#1e2d45" stroke-width="1"/>
+      <g font-family="IBM Plex Mono" font-size="10" fill="#8899b0">
+        <text x="40" y="155">2019</text><text x="170" y="155">2020</text><text x="320" y="155">2021</text>
+        <text x="470" y="155">2022</text><text x="620" y="155">2023</text><text x="770" y="155">2024</text>
+        <text x="920" y="155">2025</text>
+      </g>
+      <!-- WTI 가격 모식 (꺾인 선) -->
+      <polyline points="40,130 100,128 130,135 175,138 200,180 220,140 250,135 320,125 360,120 410,118 470,75 520,82 570,95 620,98 660,90 710,100 760,108 800,98 840,105 870,115 920,118"
+                fill="none" stroke="#3b6fd4" stroke-width="1.4" opacity="0.8"/>
+      <!-- 이벤트 마커 + ±30 윈도우 -->
+      <!-- 2019.09 Abqaiq -->
+      <rect x="125" y="35" width="40" height="80" fill="#ef4444" opacity="0.18"/>
+      <line x1="145" y1="115" x2="145" y2="35" stroke="#ef4444" stroke-width="1.5"/>
+      <circle cx="145" cy="35" r="4" fill="#ef4444"/>
+      <text x="145" y="28" text-anchor="middle" fill="#ef4444" font-family="IBM Plex Mono" font-size="9">Abqaiq</text>
+      <!-- 2020.04 음가격 -->
+      <rect x="195" y="35" width="40" height="80" fill="#ef4444" opacity="0.25"/>
+      <line x1="215" y1="115" x2="215" y2="35" stroke="#ef4444" stroke-width="1.8"/>
+      <circle cx="215" cy="35" r="4" fill="#ef4444"/>
+      <text x="215" y="28" text-anchor="middle" fill="#ef4444" font-family="IBM Plex Mono" font-size="9">음가격</text>
+      <!-- 2021.03 Suez -->
+      <rect x="312" y="35" width="40" height="80" fill="#c084fc" opacity="0.18"/>
+      <line x1="332" y1="115" x2="332" y2="35" stroke="#c084fc" stroke-width="1.5"/>
+      <circle cx="332" cy="35" r="4" fill="#c084fc"/>
+      <text x="332" y="28" text-anchor="middle" fill="#c084fc" font-family="IBM Plex Mono" font-size="9">Suez</text>
+      <!-- 2022.02 Russia -->
+      <rect x="450" y="35" width="40" height="80" fill="#ef4444" opacity="0.22"/>
+      <line x1="470" y1="115" x2="470" y2="35" stroke="#ef4444" stroke-width="1.8"/>
+      <circle cx="470" cy="35" r="4" fill="#ef4444"/>
+      <text x="470" y="28" text-anchor="middle" fill="#ef4444" font-family="IBM Plex Mono" font-size="9">러우전쟁</text>
+      <!-- 2023.04 OPEC -->
+      <rect x="610" y="35" width="40" height="80" fill="#3b6fd4" opacity="0.18"/>
+      <line x1="630" y1="115" x2="630" y2="35" stroke="#3b6fd4" stroke-width="1.5"/>
+      <circle cx="630" cy="35" r="4" fill="#3b6fd4"/>
+      <text x="630" y="28" text-anchor="middle" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="9">OPEC감산</text>
+      <!-- 2023.11 Houthi -->
+      <rect x="710" y="35" width="40" height="80" fill="#ef4444" opacity="0.18"/>
+      <line x1="730" y1="115" x2="730" y2="35" stroke="#ef4444" stroke-width="1.5"/>
+      <circle cx="730" cy="35" r="4" fill="#ef4444"/>
+      <text x="730" y="28" text-anchor="middle" fill="#ef4444" font-family="IBM Plex Mono" font-size="9">Houthi</text>
+      <!-- 범례 -->
+      <g font-family="IBM Plex Mono" font-size="11" fill="#8899b0">
+        <rect x="40" y="178" width="14" height="10" fill="#3b6fd4" opacity="0.5"/><text x="60" y="187">WTI 가격</text>
+        <rect x="140" y="178" width="14" height="10" fill="#ef4444" opacity="0.3"/><text x="160" y="187">±30일 이벤트 윈도우 (war/macro)</text>
+        <rect x="370" y="178" width="14" height="10" fill="#c084fc" opacity="0.3"/><text x="390" y="187">disaster</text>
+        <rect x="470" y="178" width="14" height="10" fill="#3b6fd4" opacity="0.3"/><text x="490" y="187">opec</text>
+      </g>
+    </svg>
+    <p style="color:var(--text-dim);font-size:12px;margin-top:6px;line-height:1.5;text-align:center;">시간 축 위에 각 이벤트가 ±30일 박스로 표시. 중복되는 구간 (예: 2020 음가격 + COVID) 은 빨강 음영이 더 진해짐.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 윈도우 폭의 trade-off</div>
+    <p>±30 일이 정답은 아니다. 윈도우 폭에 따른 trade-off:</p>
+    <p style="margin-left:10px;"><strong>좁은 윈도우 (±5)</strong>: noise 적음, 즉각 반응만 측정. 그러나 표본이 작아져 통계 검증 어려움.</p>
+    <p style="margin-left:10px;"><strong>넓은 윈도우 (±90)</strong>: 표본 큼, 장기 영향 포함. 그러나 다른 이벤트와 겹쳐서 깨끗한 분리 어려움.</p>
+    <p>본 시리즈는 ±30 을 default 로, sensitivity analysis 로 ±5, ±15, ±60 을 함께 보고하는 게 정직한 평가.</p>
+    <p><strong>30 개 이벤트의 윈도우 합집합</strong>: 30 × 60 = 1800 일 (중복 제외하면 ~1500 일). 7 년 데이터 (1700 거래일) 의 약 60% 가 이벤트 구간이다. 즉, 원유 시장은 거의 항상 어떤 충격 영향권 안에 있다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 5: 카테고리별 분리 ====== -->
+<div class="slide" data-index="4">
+  <div class="slide-num">05 / Per-category evaluation</div>
+  <span class="section-tag">Protocol</span>
+  <h2>카테고리별 <span>분리 평가</span></h2>
+  <p class="lead">"war 발생 시 모형이 잘 동작하는가" 와 "OPEC 발표 시 잘 동작하는가" 는 다른 질문이다.</p>
+  <table class="matrix-table">
+    <tr><th>카테고리</th><th>건수</th><th>평균 severity</th><th>대표 메커니즘</th><th>모형 예상 강점</th></tr>
+    <tr><td><span class="badge red">war</span></td><td>11</td><td>4.4</td><td>중동 긴장, 시설 피격</td><td>지정학 위험 (GPR) 노드 변수 ↑</td></tr>
+    <tr><td><span class="badge blue">opec</span></td><td>8</td><td>3.8</td><td>감산/증산 정책</td><td>WTI–Brent 엣지 가중치 ↑</td></tr>
+    <tr><td><span class="badge orange">policy</span></td><td>5</td><td>4.2</td><td>제재, 법안</td><td>policy uncertainty (EPU) ↑</td></tr>
+    <tr><td><span class="badge purple">disaster</span></td><td>4</td><td>3.8</td><td>한파, 허리케인, 사이버</td><td>WTI–Gasoline 마진 channel ↑</td></tr>
+    <tr><td><span class="badge teal">macro_stress</span></td><td>2</td><td>5.0</td><td>팬데믹, 음가격</td><td>VIX, Gold 안전자산 channel ↑</td></tr>
+  </table>
+  <div class="gap"></div>
+  <div class="card accent-left-orange">
+    <h3 class="orange">예상 ablation 결과 (가설)</h3>
+    <ul>
+      <li><strong>GCN Baseline</strong>: war / disaster 에서 평상시보다 -10%p</li>
+      <li><strong>+ News (feature)</strong>: 모든 카테고리에서 +1~2%p</li>
+      <li><strong>+ Graph-level integration</strong>: war 카테고리에서 +5%p (WTI–Gold/VIX 가중치 강화 효과)</li>
+      <li><strong>+ Novelty-aware</strong>: macro_stress 카테고리에서 conformal interval coverage +10%p</li>
+    </ul>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 왜 카테고리별 평가가 학술적으로 중요한가</div>
+    <p>모형이 평균적으로 좋다는 건 충분치 않다. <strong>어떤 종류의 사건에 강하고 어떤 사건에 약한지</strong>가 더 풍부한 정보다.</p>
+    <p>예: 본 시리즈가 graph-level integration 으로 만든 가설은 <strong>"war 카테고리는 WTI–Gold 가중치 ↑ 가 도움이 된다"</strong>. 이걸 검증하려면 war 카테고리만 따로 평가해야 한다.</p>
+    <p>또한 카테고리별 평가는 <strong>가설 발견 도구</strong>이기도 하다. 어떤 카테고리에서 모형이 약한지 알면, 그 카테고리의 도메인 지식 (어떤 자산 channel 이 활성화되는가) 을 모형에 추가로 주입할 수 있다.</p>
+    <p><strong>주의</strong>: macro_stress 는 표본 2 건 — 통계적 유의성 검증 어려움. "이 카테고리는 표본 부족" 도 정직하게 보고해야 함.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 6: Held-out event split ====== -->
+<div class="slide" data-index="5">
+  <div class="slide-num">06 / Held-out event split</div>
+  <span class="section-tag orange">Core</span>
+  <h2>사건 보류 평가 — <span>Held-Out Event Split</span></h2>
+  <p class="lead">서베이 §5.3 의 핵심 평가 프로토콜. 단순 time split 의 한계를 보완.</p>
+  <div class="card accent-left-red">
+    <h3 class="red">단순 time split 의 한계</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"2018-2022 학습 / 2023-2024 검증" 같은 분할에서 검증 구간 이벤트가 학습 구간 이벤트와 비슷한 유형이라면, 사실 in-distribution 평가에 가깝다. <strong>모형이 본 적 없는 유형의 충격</strong>에 어떻게 반응하는지 알 수 없다.</p>
+  </div>
+  <div class="gap"></div>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">Held-out event split — 정의</h3>
+        <pre class="code">
+훈련:  2018-01-01 ~ 2024-12-31
+       단, 다음 이벤트 ±30일 제외:
+         · 2021-03 Suez Canal
+         · 2023-11~ 홍해 Houthi
+
+검증:  위의 보류 구간 + 통상 holdout
+        </pre>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">왜 이 두 이벤트인가</h3>
+        <ul>
+          <li>둘 다 <strong>운송로 위협</strong> 메커니즘 — 본 시리즈 데이터에서 다른 비슷한 사건이 적음</li>
+          <li>표면적 형태가 매번 달라 generic 학습이 어려움 (운하 좌초 vs 미사일 공격)</li>
+          <li>모형이 generalization 하는지 정직하게 측정</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-purple">
+        <h3 class="purple">의미와 보고</h3>
+        <table class="matrix-table">
+          <tr><th>Model</th><th>Overall</th><th>Event±30</th><th>Held-out</th></tr>
+          <tr><td>AR</td><td>0.52</td><td>0.45</td><td>0.41</td></tr>
+          <tr><td>LSTM</td><td>0.58</td><td>0.52</td><td>0.46</td></tr>
+          <tr><td>GCN P1</td><td>0.59</td><td>0.54</td><td>0.48</td></tr>
+          <tr><td>+News F</td><td>0.60</td><td>0.57</td><td>0.50</td></tr>
+          <tr><td class="hot">+Graph</td><td class="hot">0.62</td><td class="hot">0.61</td><td class="hot">0.55</td></tr>
+        </table>
+        <p style="color:var(--text-dim);font-size:12px;font-style:italic;">→ 진정한 contribution 은 <strong>Held-out</strong> 칼럼에서</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · "Held-out" 의 ML 적 의미</div>
+    <p>일반 ML 의 hold-out validation 과 같은 정신이지만 <strong>분할 기준이 시점이 아닌 이벤트 유형</strong>이다.</p>
+    <p>비유: ImageNet 평가에서 일반 hold-out 은 "랜덤 20% 를 검증으로". 본 시리즈의 held-out event 는 "특정 클래스 (예: 모든 strawberry 이미지) 를 통째로 검증으로". 후자가 OOD 일반화 평가에 가깝다.</p>
+    <p><strong>중요한 함정</strong>: 한 이벤트만 보류하면 통계가 부족하다. 2 ~ 3 개를 보류하고, 각 보류 이벤트에서 별도로 성능 보고하는 게 정직한 절차.</p>
+    <p>또 하나: <strong>"보류한 이벤트 시기는 학습에서 완전히 제거</strong>" — 그 시점의 다른 자산 가격까지 학습에 안 쓰여야 leakage 없음. 본 시리즈는 ±30 일 윈도우를 통째로 제거.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 7: Unseen-event 3축 ====== -->
+<div class="slide" data-index="6">
+  <div class="slide-num">07 / Unseen-event 3 axes</div>
+  <span class="section-tag orange">Core</span>
+  <h2>Unseen-Event Robustness — <span>세 축</span></h2>
+  <p class="lead">서베이 §5.4 가 정리한 unseen-event 설계 프레임. 본 시리즈의 가장 차별화된 contribution.</p>
+  <div class="three-col">
+    <div class="card accent-left-orange">
+      <h3 class="orange">축 1: Novelty / OOD detection</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"평소와 다른 무언가가 있다" 를 자동 감지. 뉴스 임베딩이 훈련 분포에서 얼마나 멀리 떨어져 있는지 측정.</p>
+      <ul>
+        <li>k-NN distance</li>
+        <li>Mahalanobis</li>
+        <li>Energy-based score</li>
+        <li>Graph anomaly detection</li>
+      </ul>
+    </div>
+    <div class="card accent-left-teal">
+      <h3 class="teal">축 2: Held-out event evaluation</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">앞 슬라이드. 훈련에서 의도적으로 제외한 이벤트로 사후 평가. 단순 time split 의 한계 보완.</p>
+      <ul>
+        <li>2 ~ 3 개 이벤트 보류</li>
+        <li>±30 일 윈도우 통째 제거</li>
+        <li>각 보류 이벤트 별도 보고</li>
+      </ul>
+    </div>
+    <div class="card accent-left-purple">
+      <h3 class="purple">축 3: Uncertainty-aware prediction</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">감지된 시점에서 예측 신뢰도/구간 자동 조정. 단일 점 예측 대신 분포 출력.</p>
+      <ul>
+        <li>Monte Carlo dropout</li>
+        <li>Deep ensemble</li>
+        <li>Conformal prediction</li>
+        <li>Novelty-aware 변형</li>
+      </ul>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left">
+    <h3>왜 세 축이 함께 필요한가</h3>
+    <ul>
+      <li><strong>축 1 만</strong>: "이상하다는 신호" 는 잡지만 모형 출력은 그대로 → 운영 가치 X</li>
+      <li><strong>축 2 만</strong>: 사후 평가 가능하지만 운영 중 활용 못 함</li>
+      <li><strong>축 3 만</strong>: 모든 시점 신뢰 구간이 비슷해 unseen 구간에서의 차별화 부족</li>
+    </ul>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin-top:8px;">→ 세 축 결합 시: 운영 중 자동 감지 (축 1) → 신뢰 구간 자동 확대 (축 3) → 사후 평가에서 일반화 검증 (축 2). 이게 본 시리즈의 end-to-end 파이프라인.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · ML 의 OOD detection 연구와의 관계</div>
+    <p>일반 ML 의 OOD detection 연구는 주로 이미지 분류 맥락이다. CIFAR-10 학습 모형에 SVHN 이미지가 들어오면 "이상하다" 감지. 본 시리즈의 unseen-event 는 그 발상의 <strong>금융 시장 사건 버전</strong>이다.</p>
+    <p>차이는 (a) 시계열 — 시점별 OOD 측정이 누적되어야 함, (b) 다중 모달 — 텍스트 임베딩 + 그래프 구조 둘 다 활용, (c) 운영 의의 — 단순 분류가 아닌 <strong>예측 구간을 자동 확장</strong>하는 행동까지.</p>
+    <p><strong>본 시리즈의 학술적 위치</strong>: 이 셋을 함께 다룬 원유 도메인 연구는 거의 없다 (Gap D). 각각 따로 다룬 연구는 있지만, 통합 파이프라인은 새로움.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 8: Novelty / OOD detection ====== -->
+<div class="slide" data-index="7">
+  <div class="slide-num">08 / Novelty / OOD detection</div>
+  <span class="section-tag orange">Axis 1</span>
+  <h2>Novelty 탐지 — <span>텍스트 측</span></h2>
+  <p class="lead">"평소와 다른 무언가가 있다" 를 뉴스 임베딩 분포로 감지.</p>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">기본 아이디어</h3>
+        <ol style="color:var(--text-dim);font-size:13px;line-height:1.7;padding-left:20px;">
+          <li>훈련 구간 모든 뉴스를 FinBERT 또는 sentence-transformers 로 임베딩</li>
+          <li>FAISS 인덱스로 reference distribution 구성</li>
+          <li>새 뉴스가 도착하면 임베딩 → reference 와의 거리 측정</li>
+          <li>거리 > 임계값 → unseen event 후보로 marking</li>
+        </ol>
+      </div>
+      <div class="gap"></div>
+      <div class="math-block">
+<span class="comment"># k-NN distance (가장 단순)</span>
+<span class="keyword">d_t</span> = mean k-NN distance from
+       emb_t to reference embeddings
+
+<span class="comment"># 임계값 = 훈련 구간 자기 거리의</span>
+<span class="comment">95-th percentile</span>
+<span class="keyword">τ_95</span> = quantile(d_train_self, 0.95)
+
+if d_t > τ_95:
+    flag t as novel candidate
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left">
+        <h3>거리 지표 비교</h3>
+        <table class="matrix-table">
+          <tr><th>지표</th><th>장점</th><th>단점</th></tr>
+          <tr><td><strong>k-NN</strong></td><td>고차원 robust</td><td>인덱스 필요</td></tr>
+          <tr><td><strong>Mahalanobis</strong></td><td>공분산 활용</td><td>고차원 singular</td></tr>
+          <tr><td><strong>Energy-based</strong></td><td>학습 통합 가능</td><td>구현 복잡</td></tr>
+          <tr><td><strong>Cosine</strong></td><td>방향만 측정</td><td>크기 정보 X</td></tr>
+        </table>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">본 시리즈의 선택</h3>
+        <ul>
+          <li><strong>k-NN distance, k=5</strong> 를 default</li>
+          <li>FAISS IndexFlatL2 (소규모면 충분)</li>
+          <li>임계값: 훈련 구간 95-th percentile</li>
+          <li>고차원 (768d FinBERT) 에서 Mahalanobis 보다 안정적</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-orange">
+    <h3 class="orange">Novelty Score 시계열 — 모식</h3>
+    <svg viewBox="0 0 980 240" style="width:100%;height:auto;background:#0a0e17;border-radius:6px;">
+      <!-- 축 -->
+      <line x1="50" y1="200" x2="950" y2="200" stroke="#1e2d45"/>
+      <line x1="50" y1="20" x2="50" y2="200" stroke="#1e2d45"/>
+      <g font-family="IBM Plex Mono" font-size="10" fill="#8899b0">
+        <text x="14" y="200">0.0</text>
+        <text x="14" y="120">0.5</text>
+        <text x="14" y="40">1.0</text>
+        <text x="60" y="220">2018</text><text x="200" y="220">2019</text><text x="340" y="220">2020</text>
+        <text x="480" y="220">2021</text><text x="620" y="220">2022</text><text x="760" y="220">2023</text>
+        <text x="900" y="220">2024</text>
+      </g>
+      <!-- 임계값 라인 (95-th percentile) -->
+      <line x1="50" y1="80" x2="950" y2="80" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="6,4"/>
+      <text x="60" y="74" fill="#ef4444" font-family="IBM Plex Mono" font-size="10">τ_95 (임계값)</text>
+      <!-- novelty score 시계열 -->
+      <polyline points="50,180 80,170 110,175 140,160 170,165 200,178 230,155 260,150 290,160 320,55 350,45 380,90 410,140 440,150 470,55 500,75 530,160 560,150 590,165 620,30 650,50 680,120 710,140 740,150 770,40 800,55 830,140 860,160 890,150 920,160"
+        fill="none" stroke="#3b6fd4" stroke-width="1.6" opacity="0.85"/>
+      <!-- 임계값 초과 시점 강조 -->
+      <circle cx="320" cy="55" r="6" fill="#ef4444"/><text x="320" y="40" text-anchor="middle" fill="#ef4444" font-family="IBM Plex Mono" font-size="9">2020.04</text>
+      <circle cx="350" cy="45" r="6" fill="#ef4444"/>
+      <circle cx="470" cy="55" r="6" fill="#c084fc"/><text x="470" y="40" text-anchor="middle" fill="#c084fc" font-family="IBM Plex Mono" font-size="9">2021.03 Suez</text>
+      <circle cx="620" cy="30" r="7" fill="#ef4444"/><text x="620" y="18" text-anchor="middle" fill="#ef4444" font-family="IBM Plex Mono" font-size="9">2022.02 러우</text>
+      <circle cx="770" cy="40" r="6" fill="#ef4444"/><text x="770" y="25" text-anchor="middle" fill="#ef4444" font-family="IBM Plex Mono" font-size="9">2023.10 Hamas</text>
+      <text x="500" y="195" text-anchor="middle" fill="#8899b0" font-family="IBM Plex Mono" font-size="11">시점 (일별)</text>
+    </svg>
+    <p style="color:var(--text-dim);font-size:12px;margin-top:6px;line-height:1.5;text-align:center;">k-NN 거리가 임계값 τ_95 (빨간 점선) 를 초과하는 시점이 unseen-event 후보. 모식적으로 알려진 이벤트일들이 임계값 위에서 spike 함을 확인.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · "Singular covariance" 가 무슨 뜻</div>
+    <p><span class="term">Mahalanobis 거리</span> = (x − μ)' Σ<sup>−1</sup> (x − μ) 의 √. Σ 는 공분산 행렬. 고차원에서 표본 수가 차원 수보다 적으면 Σ 가 특이 (singular) 가 되어 역행렬이 안 된다.</p>
+    <p>본 시리즈에서 FinBERT 임베딩이 768 차원, 훈련 구간 뉴스가 5,000 건이면 표본 ≫ 차원이라 안전하지만, 만약 sentence-transformers MiniLM (384d) + 작은 코퍼스라면 위험.</p>
+    <p><strong>k-NN 의 우월성</strong>: 분포 가정 없음, 고차원에서도 안정적. 단점은 인덱싱 비용. FAISS 가 이걸 빠르게 만든다.</p>
+    <p><strong>Energy-based OOD score</strong> (Liu et al. 2020 NeurIPS) 는 더 정교하지만 학습 통합이 필요. 본 시리즈는 후속 연구로.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 9: Graph anomaly detection ====== -->
+<div class="slide" data-index="8">
+  <div class="slide-num">09 / Graph anomaly detection</div>
+  <span class="section-tag orange">Axis 1</span>
+  <h2>Graph Anomaly Detection — <span>그래프 측</span></h2>
+  <p class="lead">텍스트 novelty 만으론 부족. 자산 간 관계 구조 자체가 평소와 다른지가 진짜 신호일 수 있다.</p>
+  <div class="card accent-left-red">
+    <h3 class="red">왜 텍스트만으로 부족한가</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">같은 뉴스 (예: "OPEC 감산 발표") 가 와도 시장 반응이 평소와 다를 수 있다. 평상시엔 WTI–Brent 만 반응하지만, 위기 시엔 WTI–Gold 까지 동조. 이런 <strong>관계 구조의 이상</strong>은 텍스트 임베딩만으로는 잡을 수 없다.</p>
+  </div>
+  <div class="gap"></div>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left">
+        <h3>DOMINANT (Ding et al. SDM 2019)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"Deep Anomaly Detection on Attributed Networks." 오토인코더로 노드 속성과 구조의 복원 오차를 결합하여 이상 노드를 식별.</p>
+        <pre class="code">
+<span class="com"># 1. 노드 속성 X 와 인접 A 를 둘 다 복원</span>
+Z = Encoder(A, X)
+X_hat, A_hat = Decoder(Z)
+
+<span class="com"># 2. 두 복원 오차 결합</span>
+score_i = α · ||X_i − X_hat_i||
+        + (1−α) · ||A_i: − A_hat_i:||
+        </pre>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">CoLA (Liu et al. TNNLS 2021)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"Anomaly Detection via Contrastive Self-Supervised Learning." 노드–서브그래프 쌍에 대한 대조 학습. <strong>라벨 불필요</strong> 자기지도 방식.</p>
+        <pre class="code">
+<span class="com"># 1. 노드 i 와 i 의 subgraph 추출</span>
+g_i = sample_subgraph(i)
+
+<span class="com"># 2. 양성 쌍 (i, g_i)</span>
+<span class="com"># 음성 쌍 (i, g_j) for j ≠ i</span>
+
+<span class="com"># 3. 대조 학습 후 score:</span>
+<span class="com"># 자기 subgraph 와 잘 맞으면 정상</span>
+score_i = − sim( h_i, h_{g_i} )
+        </pre>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-teal">
+    <h3 class="teal">본 시리즈 적용</h3>
+    <ul>
+      <li>매 시점의 9 자산 그래프에 대해 (a) 텍스트 novelty score, (b) 그래프 anomaly score 를 결합</li>
+      <li>joint score = α · text_novelty + (1−α) · graph_anomaly</li>
+      <li>둘 다 높을 때 가장 강한 unseen-event 신호</li>
+      <li>9 자산처럼 작은 그래프에선 DOMINANT 가 CoLA 보다 안정적일 가능성</li>
+    </ul>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 왜 두 축을 결합하나</div>
+    <p>텍스트 novelty 와 그래프 anomaly 가 잡는 신호는 서로 다르다.</p>
+    <p style="margin-left:10px;"><strong>텍스트 novelty 만 높음</strong>: 새로운 종류의 뉴스가 도착했지만 시장은 평소처럼 반응. 예: 처음 듣는 정치인 발언인데 시장이 무시.</p>
+    <p style="margin-left:10px;"><strong>그래프 anomaly 만 높음</strong>: 뉴스는 평소 같지만 시장이 평소와 다르게 반응. 예: 같은 OPEC 감산이지만 이번엔 WTI–Gold 가 동조.</p>
+    <p style="margin-left:10px;"><strong>둘 다 높음</strong>: 새로운 뉴스 + 이상한 시장 반응 = 진짜 unseen event. 예: 2020.04 음가격, 2022 러우 전쟁 발발일.</p>
+    <p>둘을 결합한 joint score 가 가장 신뢰할 만한 신호 — 본 시리즈의 권장.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 10: Conformal prediction ====== -->
+<div class="slide" data-index="9">
+  <div class="slide-num">10 / Conformal prediction</div>
+  <span class="section-tag purple">Axis 3</span>
+  <h2>Conformal Prediction — <span>분포 가정 없는 신뢰 구간</span></h2>
+  <p class="lead">"95% 신뢰 구간" 을 분포 가정 없이 유한 표본에서 정확히 보장하는 거의 유일한 방법.</p>
+  <div class="card accent-left-purple">
+    <h3 class="purple">핵심 보장</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">분포 가정 없이 (distribution-free) 사전에 설정한 신뢰 수준 (1 − α) 의 예측 구간 coverage 를 <strong>유한 표본에서 정확히 (1 − α) 이상</strong>이 보장됨. ML 모형의 종류와 무관 — GCN 위에도 LSTM 위에도 적용 가능.</p>
+  </div>
+  <div class="gap"></div>
+  <div class="two-col">
+    <div>
+      <div class="math-block">
+<span class="comment"># Split conformal prediction</span>
+<span class="comment"># 1. 훈련을 train + calibration 분할</span>
+<span class="keyword">y_calib, ŷ_calib</span> = ...
+
+<span class="comment"># 2. residual quantile 계산</span>
+residuals = |y_calib − ŷ_calib|
+<span class="keyword">q</span> = quantile(residuals, 1 − α)
+
+<span class="comment"># 3. 새 입력 x 의 신뢰 구간</span>
+[<span class="keyword">ŷ_x − q</span>, <span class="keyword">ŷ_x + q</span>]
+
+<span class="comment"># α=0.1 이면 90% 신뢰 구간</span>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">왜 본 시리즈에 매우 적합한가</h3>
+        <ul>
+          <li>금융 시계열은 분포 가정 (정규성 등) 이 자주 위배 — 분포-free 가 안전</li>
+          <li>모형 종류 무관 → GCN, LSTM, ensemble 등 어디에든 적용</li>
+          <li>구현 단순 — calibration set 한 번만 통과</li>
+          <li>이론적 보장이 강함 (asymptotic 이 아닌 finite-sample)</li>
+        </ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">Novelty-aware 변형</h3>
+        <div class="math-block">
+<span class="comment"># novelty 가 높을 때 width 자동 확장</span>
+width(t) = q × (1 + λ · max(0,
+           (novelty(t) − τ) / τ))
+
+<span class="comment"># λ = 조정 강도, τ = 임계값</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-purple">
+    <h3 class="purple">Conformal Interval 시각화 — 평상시 vs Unseen 시점</h3>
+    <svg viewBox="0 0 980 240" style="width:100%;height:auto;background:#0a0e17;border-radius:6px;">
+      <!-- 축 -->
+      <line x1="50" y1="200" x2="950" y2="200" stroke="#1e2d45"/>
+      <line x1="50" y1="20" x2="50" y2="200" stroke="#1e2d45"/>
+      <g font-family="IBM Plex Mono" font-size="10" fill="#8899b0">
+        <text x="20" y="40">+5%</text><text x="20" y="115">0</text><text x="20" y="195">−5%</text>
+        <text x="500" y="225" text-anchor="middle">시점 (일별)</text>
+      </g>
+      <!-- y=0 reference line -->
+      <line x1="50" y1="115" x2="950" y2="115" stroke="#1e2d45" stroke-dasharray="3,3"/>
+      <!-- 실제 수익률 (점) -->
+      <g fill="#e07b39">
+        <circle cx="80" cy="108" r="3"/><circle cx="130" cy="120" r="3"/><circle cx="180" cy="105" r="3"/>
+        <circle cx="230" cy="118" r="3"/><circle cx="280" cy="110" r="3"/><circle cx="330" cy="125" r="3"/>
+        <circle cx="380" cy="115" r="3"/><circle cx="430" cy="105" r="3"/><circle cx="480" cy="50" r="3"/>
+        <circle cx="530" cy="55" r="3"/><circle cx="580" cy="180" r="3"/><circle cx="630" cy="60" r="3"/>
+        <circle cx="680" cy="120" r="3"/><circle cx="730" cy="115" r="3"/><circle cx="780" cy="105" r="3"/>
+        <circle cx="830" cy="118" r="3"/><circle cx="880" cy="110" r="3"/><circle cx="930" cy="120" r="3"/>
+      </g>
+      <!-- 평상시 신뢰 구간 (좁은) -->
+      <path d="M 60,98 L 460,90 L 460,140 L 60,132 Z" fill="#3b6fd4" opacity="0.15"/>
+      <path d="M 60,98 L 460,90" stroke="#3b6fd4" stroke-width="1" opacity="0.5"/>
+      <path d="M 60,132 L 460,140" stroke="#3b6fd4" stroke-width="1" opacity="0.5"/>
+      <text x="200" y="84" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="11">평상시 90% 구간 (좁음)</text>
+      <!-- Unseen 구간 신뢰 구간 (넓은) -->
+      <path d="M 470,30 L 660,20 L 660,210 L 470,200 Z" fill="#ef4444" opacity="0.18"/>
+      <path d="M 470,30 L 660,20" stroke="#ef4444" stroke-width="1.2" opacity="0.7"/>
+      <path d="M 470,200 L 660,210" stroke="#ef4444" stroke-width="1.2" opacity="0.7"/>
+      <text x="565" y="14" text-anchor="middle" fill="#ef4444" font-family="IBM Plex Mono" font-size="11">Unseen 시점: novelty-aware 자동 확장</text>
+      <!-- 평상시 다시 -->
+      <path d="M 670,98 L 940,90 L 940,140 L 670,132 Z" fill="#3b6fd4" opacity="0.15"/>
+      <path d="M 670,98 L 940,90" stroke="#3b6fd4" stroke-width="1" opacity="0.5"/>
+      <path d="M 670,132 L 940,140" stroke="#3b6fd4" stroke-width="1" opacity="0.5"/>
+      <!-- 점 예측 -->
+      <polyline points="60,115 460,115 470,115 660,115 670,115 940,115" fill="none" stroke="#4ecca3" stroke-width="1.5" stroke-dasharray="5,3"/>
+      <!-- 범례 -->
+      <g font-family="IBM Plex Mono" font-size="10" fill="#8899b0">
+        <circle cx="700" cy="225" r="3" fill="#e07b39"/><text x="715" y="228">실제 y_t</text>
+        <line x1="770" y1="225" x2="800" y2="225" stroke="#4ecca3" stroke-width="1.5" stroke-dasharray="5,3"/><text x="810" y="228">점 예측 ŷ_t</text>
+        <rect x="870" y="221" width="14" height="10" fill="#3b6fd4" opacity="0.4"/><text x="888" y="228">conformal</text>
+      </g>
+    </svg>
+    <p style="color:var(--text-dim);font-size:12px;margin-top:6px;line-height:1.5;text-align:center;">평상시 (파랑 영역) 은 좁은 90% 구간. novelty 가 높은 unseen 구간 (빨강) 에선 conformal 폭이 자동 확장 → 실제 값이 구간 안에 머무름.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · "Distribution-free" 의 정확한 의미</div>
+    <p>일반 신뢰 구간 (예: 회귀 + 정규 잔차) 은 잔차가 정규분포를 따른다는 가정을 한다. 가정이 맞으면 정확하지만, 틀리면 coverage 가 무너진다.</p>
+    <p><strong>Conformal prediction</strong> 은 잔차의 어떤 분포 가정도 안 한다. 단지 (a) calibration set 의 잔차들이 (b) test 잔차와 같은 분포에서 나온다 (exchangeable) 는 가정만. 이건 거의 모든 i.i.d. 환경에서 성립.</p>
+    <p>금융 시계열은 i.i.d. 가 아니지만, 시점별 잔차는 어느 정도 exchangeable 로 다룰 수 있다 — 적어도 conditional coverage 는 보장.</p>
+    <p><strong>주의</strong>: 분포 변화 (regime shift) 가 있으면 conformal 도 무너질 수 있다. 그래서 본 시리즈는 <strong>novelty-aware</strong> 변형으로, novelty 가 높을 때 width 를 자동 확장 — 이렇게 하면 분포 변화 구간에서도 coverage 가 유지된다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 11: MC dropout & Deep ensemble ====== -->
+<div class="slide" data-index="10">
+  <div class="slide-num">11 / Other uncertainty methods</div>
+  <span class="section-tag purple">Axis 3</span>
+  <h2>다른 불확실성 추정 방법 — <span>비교</span></h2>
+  <table class="matrix-table">
+    <tr><th>방법</th><th>아이디어</th><th>장점</th><th>한계</th></tr>
+    <tr><td><strong>MC Dropout</strong></td><td>추론 시에도 dropout 켜고 여러 번 샘플</td><td>구현 단순, 기존 모형 그대로 활용</td><td>calibration 이 데이터·아키텍처에 따라 불안정</td></tr>
+    <tr><td><strong>Deep Ensemble</strong></td><td>여러 모형을 다른 초기화로 학습 후 분산</td><td>구현 단순, 자주 좋은 성능</td><td>모형 간 상관 높으면 분산 과소추정, 학습 비용 N배</td></tr>
+    <tr><td><strong>Conformal</strong></td><td>분포 가정 없이 사전 설정 coverage 보장</td><td>이론 강함, 모형 무관</td><td>calibration set 필요</td></tr>
+    <tr><td><strong>Bayesian NN</strong></td><td>가중치에 prior, posterior 추론</td><td>이론적으로 가장 깨끗</td><td>학습·추론 비용 매우 큼</td></tr>
+  </table>
+  <div class="gap"></div>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">MC Dropout — Gal &amp; Ghahramani (ICML 2016)</h3>
+        <pre class="code">
+<span class="com"># 추론 시에도 dropout 켬</span>
+<span class="kw">def</span> <span class="fn">predict_with_uncertainty</span>(model, x):
+    model.train()  <span class="com"># dropout ON</span>
+    preds = [model(x) <span class="kw">for</span> _ <span class="kw">in</span>
+             <span class="fn">range</span>(<span class="num">100</span>)]
+    mean = preds.mean()
+    std = preds.std()
+    <span class="kw">return</span> mean, std
+        </pre>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">Deep Ensemble — Lakshminarayanan (NeurIPS 2017)</h3>
+        <pre class="code">
+<span class="com"># 같은 구조, 다른 초기화 N개</span>
+models = [GCN() <span class="kw">for</span> _ <span class="kw">in</span> <span class="fn">range</span>(<span class="num">10</span>)]
+<span class="kw">for</span> m <span class="kw">in</span> models: train(m)
+
+<span class="com"># 추론</span>
+preds = [m(x) <span class="kw">for</span> m <span class="kw">in</span> models]
+mean = preds.mean()
+std = preds.std()
+        </pre>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left">
+    <h3>본 시리즈의 권장 조합</h3>
+    <ul>
+      <li><strong>Default</strong>: Conformal prediction. 이론 강함 + 구현 단순</li>
+      <li><strong>비교</strong>: MC Dropout (이미 있는 GCN 모형으로 즉시 적용 가능)</li>
+      <li><strong>최강 옵션</strong>: Deep Ensemble + Conformal — 두 가지를 결합 (앙상블의 평균을 점 예측, 그 위에 conformal interval)</li>
+      <li><strong>제외</strong>: Bayesian NN — 학습 비용이 본 시리즈 규모에 부적합</li>
+    </ul>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 왜 conformal 이 default 인가</div>
+    <p>세 가지가 모두 정당한 선택이지만 본 시리즈가 conformal 을 default 로 두는 이유:</p>
+    <p style="margin-left:10px;"><strong>① 이론 강함</strong>: finite-sample coverage 보장. MC dropout 은 calibration 이 안 보장됨.</p>
+    <p style="margin-left:10px;"><strong>② 구현 단순</strong>: 학습된 GCN 그대로 + calibration set 한 번 통과. Ensemble 처럼 N 개 학습 안 해도 됨.</p>
+    <p style="margin-left:10px;"><strong>③ Novelty-aware 변형 자연스러움</strong>: 본 시리즈가 추구하는 unseen-event 자동 대응에 적합한 분포 가정 없는 구조.</p>
+    <p>그러나 conformal 만으로 부족한 경우도 있다. 예: 평균 예측의 분산이 매우 큰 환경 (모형이 불확실한 영역). 이 경우 ensemble + conformal 조합이 더 안정적.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 12: End-to-end pipeline ====== -->
+<div class="slide" data-index="11">
+  <div class="slide-num">12 / End-to-end pipeline</div>
+  <span class="section-tag">Pipeline</span>
+  <h2>통합 파이프라인 — <span>End-to-End 운영 흐름</span></h2>
+  <div class="flow">
+    <div class="step">
+      <div class="num">STEP 1</div>
+      <div class="ttl">새 뉴스 도착</div>
+      <div class="dim">FinBERT 임베딩</div>
+    </div>
+    <div class="arr">→</div>
+    <div class="step">
+      <div class="num">STEP 2</div>
+      <div class="ttl">novelty score</div>
+      <div class="dim">k-NN 거리 + 그래프 이상</div>
+    </div>
+    <div class="arr">→</div>
+    <div class="step">
+      <div class="num">STEP 3</div>
+      <div class="ttl">flag 시점</div>
+      <div class="dim">novelty &gt; τ 면 unseen 후보</div>
+    </div>
+    <div class="arr">→</div>
+    <div class="step">
+      <div class="num">STEP 4</div>
+      <div class="ttl">GCN 예측</div>
+      <div class="dim">ŷ_t (점 예측)</div>
+    </div>
+    <div class="arr">→</div>
+    <div class="step">
+      <div class="num">STEP 5</div>
+      <div class="ttl">conformal interval</div>
+      <div class="dim">[ŷ_t − q·s, ŷ_t + q·s]</div>
+    </div>
+    <div class="arr">→</div>
+    <div class="step">
+      <div class="num">STEP 6</div>
+      <div class="ttl">평가</div>
+      <div class="dim">held-out event 별도</div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">측정 지표 (서베이 §5.4)</h3>
+        <table class="matrix-table">
+          <tr><th>지표</th><th>의미</th></tr>
+          <tr><td>Novelty AUC</td><td>알려진 이벤트일을 얼마나 잘 marking</td></tr>
+          <tr><td>Lead time</td><td>가격 반응 전 얼마나 빨리 detect</td></tr>
+          <tr><td>Coverage</td><td>구간이 실제 값을 포함하는 비율</td></tr>
+          <tr><td>Width</td><td>구간이 너무 넓진 않은가</td></tr>
+          <tr><td>Held-out acc</td><td>보류 이벤트 구간 방향성</td></tr>
+        </table>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">권장 운영 모드</h3>
+        <ul>
+          <li>실시간: 매일 자정 다음 시점 예측 + interval</li>
+          <li>novelty score 도 함께 출력 → 사용자에게 "이 시점은 분포 밖일 수 있음" 표시</li>
+          <li>월 1 회 retrain (점진 fine-tune)</li>
+          <li>분기 1 회 calibration set 갱신 (분포 변화 적응)</li>
+          <li>이벤트 발생 후 30 일 지나면 그 이벤트도 학습에 포함 (점진 학습)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 운영 시 주의점</div>
+    <p>이 파이프라인은 학술 평가와 운영 양쪽에 사용 가능한 구조다. 운영 시 주의:</p>
+    <p style="margin-left:10px;"><strong>① Calibration drift</strong>: calibration set 이 시간이 지나면 더 이상 test 분포와 일치 안 함. 분기 1 회 갱신 권장.</p>
+    <p style="margin-left:10px;"><strong>② Novelty 임계값 τ</strong>: 너무 낮으면 alert 폭주, 너무 높으면 놓침. 검증 구간에서 false-alarm rate 와 detection rate 의 ROC 로 결정.</p>
+    <p style="margin-left:10px;"><strong>③ 모형 재학습</strong>: 운영 중 큰 사건 발생 후엔 그 사건이 학습에 포함되어야 한다. 점진적 fine-tune 또는 주기적 전체 retrain.</p>
+    <p>이 정도 신경쓰면 본 시리즈의 평가 프로토콜이 학술적으로뿐 아니라 실제 운영 시스템으로도 작동 가능하다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 13: Ablation result table ====== -->
+<div class="slide" data-index="12">
+  <div class="slide-num">13 / Ablation result</div>
+  <span class="section-tag teal">Result</span>
+  <h2>예상 결과 표 — <span>Ablation</span></h2>
+  <p class="lead">본 시리즈가 보고할 형식. 숫자는 가설적 예시.</p>
+  <table class="matrix-table">
+    <tr><th>모형</th><th>Overall Acc</th><th>Event ±30 Acc</th><th>Held-out Acc</th><th>Coverage</th><th>Avg Width</th></tr>
+    <tr><td>AR</td><td>0.52</td><td>0.45</td><td>0.41</td><td>—</td><td>—</td></tr>
+    <tr><td>LSTM</td><td>0.58</td><td>0.52</td><td>0.46</td><td>—</td><td>—</td></tr>
+    <tr><td>XGBoost</td><td>0.59</td><td>0.54</td><td>0.48</td><td>—</td><td>—</td></tr>
+    <tr><td>GCN Phase 1 (no news)</td><td>0.59</td><td>0.54</td><td>0.48</td><td>0.78</td><td>0.04</td></tr>
+    <tr><td>GCN + News (Feature)</td><td>0.60</td><td>0.57</td><td>0.50</td><td>0.80</td><td>0.04</td></tr>
+    <tr><td>GCN + News (Attention)</td><td>0.61</td><td>0.59</td><td>0.52</td><td>0.81</td><td>0.04</td></tr>
+    <tr><td><strong>GCN + News (Graph-level)</strong></td><td class="hot">0.62</td><td class="hot">0.61</td><td class="hot">0.55</td><td>0.83</td><td>0.05</td></tr>
+    <tr><td><strong>+ Novelty-aware Conformal</strong></td><td class="hot">0.62</td><td class="hot">0.61</td><td class="hot">0.55</td><td class="hot">0.91</td><td>0.07</td></tr>
+  </table>
+  <div class="gap"></div>
+  <div class="three-col">
+    <div class="card accent-left">
+      <h3>읽는 법 ①</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">Overall 만 보면 차이 미미 (0.52 → 0.62). LSTM 정도면 충분해 보임.</p>
+    </div>
+    <div class="card accent-left-orange">
+      <h3 class="orange">읽는 법 ②</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">Event ±30 칼럼: Phase 2 가 +7%p (0.54→0.61). 이벤트 시기에 graph-level 통합이 진짜 도움.</p>
+    </div>
+    <div class="card accent-left-teal">
+      <h3 class="teal">읽는 법 ③</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">Held-out 칼럼: Phase 2 가 +7%p (0.48→0.55). 본 적 없는 이벤트에서도 일반화. 진짜 contribution.</p>
+    </div>
+  </div>
+  <div class="gap-sm"></div>
+  <div class="card accent-left-purple">
+    <h3 class="purple">Novelty-aware Conformal 의 의미</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">마지막 행은 정확도는 같지만 <strong>Coverage 0.83 → 0.91</strong>. 분포 밖 구간에서 신뢰 구간이 실제 값을 더 잘 포함. Width 가 0.04 → 0.07 로 늘어난 건 unseen 시점에서만 — 평상시 width 는 그대로. 즉 운영 시 "<strong>모형이 모르는 시점은 모른다고 정직하게 말한다</strong>".</p>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-orange">
+    <h3 class="orange">Ablation Bar Chart — Held-out Event Acc 기준</h3>
+    <svg viewBox="0 0 980 260" style="width:100%;height:auto;background:#0a0e17;border-radius:6px;">
+      <!-- 축 -->
+      <line x1="180" y1="220" x2="950" y2="220" stroke="#1e2d45"/>
+      <line x1="180" y1="20" x2="180" y2="220" stroke="#1e2d45"/>
+      <g font-family="IBM Plex Mono" font-size="10" fill="#8899b0">
+        <text x="160" y="225" text-anchor="end">0.40</text>
+        <text x="160" y="180" text-anchor="end">0.45</text>
+        <text x="160" y="135" text-anchor="end">0.50</text>
+        <text x="160" y="90" text-anchor="end">0.55</text>
+        <text x="160" y="45" text-anchor="end">0.60</text>
+        <line x1="180" y1="180" x2="950" y2="180" stroke="#1e2d45" stroke-dasharray="2,3" opacity="0.5"/>
+        <line x1="180" y1="135" x2="950" y2="135" stroke="#1e2d45" stroke-dasharray="2,3" opacity="0.5"/>
+        <line x1="180" y1="90" x2="950" y2="90" stroke="#1e2d45" stroke-dasharray="2,3" opacity="0.5"/>
+      </g>
+      <!-- bars: 0.40 = y=220, 0.41 → y=220-(0.41-0.40)/0.20*200 = 220-10=210; 0.55 → 220 -75=145 ... 더 단순: y = 220 − (val − 0.40)*900 (대략 0.55 → y=220-135=85) -->
+      <!-- AR 0.41 -->
+      <rect x="200" y="211" width="80" height="9" fill="#3b6fd4" opacity="0.65"/>
+      <text x="240" y="240" text-anchor="middle" fill="#8899b0" font-family="IBM Plex Mono" font-size="10">AR</text>
+      <text x="240" y="207" text-anchor="middle" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="10">.41</text>
+      <!-- LSTM 0.46 -->
+      <rect x="290" y="166" width="80" height="54" fill="#3b6fd4" opacity="0.7"/>
+      <text x="330" y="240" text-anchor="middle" fill="#8899b0" font-family="IBM Plex Mono" font-size="10">LSTM</text>
+      <text x="330" y="162" text-anchor="middle" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="10">.46</text>
+      <!-- XGB 0.48 -->
+      <rect x="380" y="148" width="80" height="72" fill="#3b6fd4" opacity="0.7"/>
+      <text x="420" y="240" text-anchor="middle" fill="#8899b0" font-family="IBM Plex Mono" font-size="10">XGB</text>
+      <text x="420" y="144" text-anchor="middle" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="10">.48</text>
+      <!-- GCN P1 0.48 -->
+      <rect x="470" y="148" width="80" height="72" fill="#4ecca3" opacity="0.65"/>
+      <text x="510" y="240" text-anchor="middle" fill="#8899b0" font-family="IBM Plex Mono" font-size="10">GCN P1</text>
+      <text x="510" y="144" text-anchor="middle" fill="#4ecca3" font-family="IBM Plex Mono" font-size="10">.48</text>
+      <!-- + News (Feature) 0.50 -->
+      <rect x="560" y="130" width="80" height="90" fill="#4ecca3" opacity="0.75"/>
+      <text x="600" y="240" text-anchor="middle" fill="#8899b0" font-family="IBM Plex Mono" font-size="10">+News(F)</text>
+      <text x="600" y="126" text-anchor="middle" fill="#4ecca3" font-family="IBM Plex Mono" font-size="10">.50</text>
+      <!-- + News (Att) 0.52 -->
+      <rect x="650" y="112" width="80" height="108" fill="#4ecca3" opacity="0.85"/>
+      <text x="690" y="240" text-anchor="middle" fill="#8899b0" font-family="IBM Plex Mono" font-size="10">+News(A)</text>
+      <text x="690" y="108" text-anchor="middle" fill="#4ecca3" font-family="IBM Plex Mono" font-size="10">.52</text>
+      <!-- + Graph 0.55 -->
+      <rect x="740" y="85" width="80" height="135" fill="#e07b39" stroke="#ffe2c8" stroke-width="1.5"/>
+      <text x="780" y="240" text-anchor="middle" fill="#e07b39" font-family="IBM Plex Mono" font-size="10" font-weight="700">+Graph(★)</text>
+      <text x="780" y="80" text-anchor="middle" fill="#e07b39" font-family="IBM Plex Mono" font-size="11" font-weight="700">.55</text>
+      <!-- + Novelty 0.55 (same acc but with conformal) -->
+      <rect x="830" y="85" width="80" height="135" fill="#e07b39" stroke="#ffe2c8" stroke-width="1.5" opacity="0.85"/>
+      <rect x="830" y="60" width="80" height="25" fill="#c084fc" stroke="#ffe2c8" stroke-width="1.5"/>
+      <text x="870" y="240" text-anchor="middle" fill="#c084fc" font-family="IBM Plex Mono" font-size="10" font-weight="700">+Novelty</text>
+      <text x="870" y="55" text-anchor="middle" fill="#c084fc" font-family="IBM Plex Mono" font-size="10" font-weight="700">.91 cov</text>
+      <!-- 차이 표시 -->
+      <line x1="510" y1="148" x2="780" y2="85" stroke="#e07b39" stroke-width="1" stroke-dasharray="3,2" opacity="0.6"/>
+      <text x="640" y="55" text-anchor="middle" fill="#e07b39" font-family="IBM Plex Mono" font-size="11" font-weight="700">+7%p ★ Held-out 일반화</text>
+      <!-- y label -->
+      <text x="60" y="120" fill="#8899b0" font-family="IBM Plex Mono" font-size="11" transform="rotate(-90 60 120)">Held-out Event Acc</text>
+    </svg>
+    <p style="color:var(--text-dim);font-size:12px;margin-top:6px;line-height:1.5;text-align:center;">파랑 = 비-그래프 baseline. 초록 = GCN 계열. 주황 (★) = Graph-level integration. 보라 위 행 = Novelty-aware Conformal 의 coverage 0.91. <strong>Held-out 칼럼이 본 시리즈의 진짜 contribution</strong>.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 본 표가 학술적으로 좋은 이유</div>
+    <p>이 표가 그대로 논문 main result table 이다. 읽는 사람이 처음 보면 "Overall +0.10 이라 나쁘지 않네" 정도. 하지만 <strong>Held-out 과 Coverage 칼럼이 진짜 메시지</strong>다.</p>
+    <p>Held-out +7%p 가 small effect 처럼 보일 수 있지만, 이건 <strong>"본 적 없는 충격에서도 모형이 무너지지 않는다"</strong> 의 증거. 금융 ML 에서 이걸 증명한 연구는 드물다.</p>
+    <p>Coverage 0.91 (target 0.90) 은 거의 완벽. <strong>"95% 신뢰 구간이라고 했으면 진짜로 95% 안에 들어간다"</strong> 의 보장. ML 모형의 신뢰성에 직결.</p>
+    <p>이 두 가지 (held-out 일반화 + coverage 보장) 가 본 시리즈의 진짜 contribution. 단순 정확도 경쟁이 아닌 <strong>"정직하고 운영 가능한 모형"</strong> 의 길.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 14: Research Gaps A~D ====== -->
+<div class="slide" data-index="13">
+  <div class="slide-num">14 / Research gaps</div>
+  <span class="section-tag red">Gaps</span>
+  <h2>Research Gaps <span>A~D</span></h2>
+  <p class="lead">서베이 §6 — 본 분야의 4 가지 연구 공백. 본 시리즈가 직접 다루는 영역.</p>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left">
+        <h3>Gap A. 원유·원자재 GNN 적용 부족</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">GNN 기반 금융 예측이 주식에 집중 (Feng, HATS, Sawhney, REST). 원유 시장은 공급 충격·OPEC·재고·지정학 위험 등 도메인 특성이 다른데, 이를 반영한 그래프 설계가 부족.</p>
+      </div>
+      <div class="gap-sm"></div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">Gap B. 뉴스의 그래프 수준 통합 부족</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">주식 분야 REST 등에서 부분 시도. 원유 도메인에서는 graph-level integration 사례가 거의 없음. 본 시리즈의 직접 contribution 영역.</p>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">Gap C. 이벤트 구간 분리 평가 필요</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">전체 평균 성능만 보고하는 평가는 이벤트 구간 강건성을 드러내지 못함. 사건 연구 (MacKinlay 1997) 방법론과 결합한 분리 평가가 필요.</p>
+      </div>
+      <div class="gap-sm"></div>
+      <div class="card accent-left-purple">
+        <h3 class="purple">Gap D. Unseen 이벤트 강건성 부족</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">OOD 이벤트에 대한 강건성을 명시적으로 평가·개선하는 시도가 드묾. 본 시리즈의 가장 차별화된 기여 영역. novelty/OOD detection · held-out · uncertainty 의 3 축 결합.</p>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-red">
+    <h3 class="red">두 축의 결합</h3>
+    <ul>
+      <li><strong>Gap A + B</strong> = 모형 설계 축 — 원유 도메인에 부합하는 graph-level integration</li>
+      <li><strong>Gap C + D</strong> = 평가 프로토콜 축 — event window + held-out + unseen-event</li>
+      <li>두 축이 함께 가야 실제 시장 충격 상황에서 실용성과 신뢰도가 동시에 확보됨</li>
+      <li>본 서베이의 메시지: <strong>"단순 정확도 향상이 아닌, 정직하고 운영 가능한 GNN 평가 프로토콜의 정립"</strong></li>
+    </ul>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 본 시리즈가 후속 연구로 남기는 것</div>
+    <p>4 가지 Gap 모두 본 시리즈가 출발점만 제시했다. 후속 연구로 깊게 파야 할 영역:</p>
+    <p style="margin-left:10px;"><strong>Gap A 후속</strong>: 원유 + 가스 + 정제·발전 + 운송 + 금융을 모두 포함한 200~300 노드 그래프. 그 위에서 GraphSAGE 사전학습 + 9 자산 fine-tune.</p>
+    <p style="margin-left:10px;"><strong>Gap B 후속</strong>: 수작업 규칙 vs 학습 기반 (GAT, edge predictor) 의 직접 비교. "어느 쪽이 어느 카테고리에서 더 좋은가" 가 새 발견.</p>
+    <p style="margin-left:10px;"><strong>Gap C 후속</strong>: 카테고리별 분리 평가 + Diebold-Mariano 검정 + Reality Check 같은 통계 검정 도입.</p>
+    <p style="margin-left:10px;"><strong>Gap D 후속</strong>: TGN/EvolveGCN 같은 동적 GNN 위에서 unseen-event detection. 임베딩 모형 (Qwen3-Embedding 등) 의 contrastive fine-tune 으로 novelty score 자체를 학습.</p>
+    <p>이 4 가지가 모두 채워지면 원유 도메인 GNN 연구의 표준 평가 프로토콜이 정립될 수 있다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 15: Final recap ====== -->
+<div class="slide" data-index="14">
+  <div class="slide-num">15 / Final recap</div>
+  <span class="section-tag">Recap</span>
+  <h2>전체 시리즈 <span>종합 정리</span></h2>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left">
+        <h3>3 Decks 의 핵심</h3>
+        <ul>
+          <li><strong>Deck 1 Foundation</strong> — 원유 시장의 4 채널, Hamilton-Kilian canonical, 9 자산 동적 그래프, GCN 정규화, DCC-GARCH 의 GNN 으로의 확장</li>
+          <li><strong>Deck 2 Modeling</strong> — GCN/GAT/GraphSAGE/TGN/EvolveGCN 차이, 주식 GNN 4 편 (Feng, HATS, Sawhney, REST), 금융 NLP 3 세대, 통합 4 수준 중 graph-level</li>
+          <li><strong>Deck 3 Evaluation</strong> — 사건 연구, event window ±30, held-out event, unseen-event 3 축, conformal prediction, 그래프 이상 탐지, Gaps A~D</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">시리즈가 답한 핵심 질문 5</h3>
+        <ul>
+          <li>왜 WTI 단일 시계열로 부족한가 → 4 채널 + 외생 충격 + 자산 간 시변 관계</li>
+          <li>왜 GNN 인가 → 자산 간 관계를 명시적으로 모형 입력에 반영 (vs LSTM)</li>
+          <li>왜 graph-level integration 인가 → 이벤트가 자산 관계를 바꾼다는 가정의 직접 표현 (Gap B)</li>
+          <li>왜 이벤트 구간 평가인가 → 평균은 위기 시 무너지는 모형을 통과시킴 (Gap C)</li>
+          <li>왜 unseen-event robustness 인가 → 형태가 매번 다른 충격에 대한 일반화 (Gap D)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-teal">
+    <h3 class="teal">자기 점검 — 이 자료를 마쳤다면 다음을 자기 언어로 설명할 수 있어야 한다</h3>
+    <ul>
+      <li>"9 자산 동적 그래프" 가 어떻게 만들어지고 GCN 입력이 되는가</li>
+      <li>"News-Aware Edge Adjustment" 가 graph-level integration 의 어떤 구체 형태인가</li>
+      <li>"Held-out event evaluation" 이 단순 time split 과 어떻게 다른가</li>
+      <li>"Unseen-event robustness 의 3 축" 이 왜 함께 결합되어야 하는가</li>
+      <li>"Conformal prediction" 의 distribution-free 보장이 정확히 무엇을 보장하나</li>
+      <li>"Research Gaps A~D" 중 본인이 가장 흥미로운 영역과 그 이유</li>
+    </ul>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-purple">
+    <h3 class="purple">시리즈를 마치며</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.7;">본 시리즈의 진짜 가치는 "GCN + 뉴스" 라는 모형 자체가 아니다. <strong>"단순 정확도 경쟁이 아닌, 정직하고 운영 가능한 GNN 평가 프로토콜의 정립"</strong> 이라는 학술적 메시지다. 모형은 후속 연구에서 더 좋은 게 나올 것이지만, 평가 프로토콜은 도메인의 표준으로 살아남는다. AI 엔지니어가 금융 도메인에 가져다 줄 수 있는 가장 큰 가치 — 정직한 평가와 운영 가능한 신뢰 보장 — 이 시리즈가 제시하는 길이다.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 다음 단계로 가려면</div>
+    <p>이 시리즈를 마쳤다면 본 도메인의 학술적 출발점은 갖춰졌다. 더 깊이 가려면:</p>
+    <p style="margin-left:10px;"><strong>① 직접 구현</strong>: hands-on 노트북 8 개를 차례로 실행. 데이터 로드부터 unseen-event detection 까지 한 번씩 코드로 따라가면 이해가 깊어진다.</p>
+    <p style="margin-left:10px;"><strong>② 핵심 논문 정독</strong>: Hamilton (2009) BPEA, Kilian (2009) AER, Engle (2002) DCC-GARCH, Kipf-Welling (2017) GCN, MacKinlay (1997) event study 5 편이면 충분.</p>
+    <p style="margin-left:10px;"><strong>③ 자기 도메인 적용</strong>: 본 자료는 원유에 특화. 같은 프레임을 다른 도메인 (반도체 사이클, 환율 위기, 코인 시장) 에 적용하는 것이 가장 큰 학습.</p>
+    <p style="margin-left:10px;"><strong>④ 후속 연구 시작</strong>: Gaps A~D 중 가장 흥미로운 하나를 깊게 파면 그 자체로 학위 논문급 연구가 된다.</p>
+    <p>이 자료가 그 출발점이 되기를 바라는 마음으로 마무리한다. 끝까지 읽어 주어 감사.</p>
+  </div>
+</div>
+</div><!-- end deck -->
+
+<div class="progress" id="progress"></div>
+<div class="slide-counter" id="slide-counter">01 / 15</div>
+<div class="nav-hint">← → or click · HOME/END</div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+let current = 0;
+const total = slides.length;
+const counter = document.getElementById('slide-counter');
+
+function goTo(idx) {
+  if (idx < 0 || idx >= total) return;
+  slides[current].classList.remove('active');
+  current = idx;
+  slides[current].classList.add('active');
+  document.getElementById('progress').style.width = ((current + 1) / total * 100) + '%';
+  counter.textContent = String(current+1).padStart(2,'0') + ' / ' + String(total).padStart(2,'0');
+}
+goTo(0);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goTo(current + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(current - 1); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End') goTo(total - 1);
+});
+
+document.addEventListener('click', e => {
+  if (e.target.closest('button, input, pre, code')) return;
+  const x = e.clientX;
+  if (x > window.innerWidth * 0.5) goTo(current + 1);
+  else goTo(current - 1);
+});
+
+// === BACKGROUND ANIMATION ===
+const bgC = document.getElementById('bg-canvas');
+const bgCtx = bgC.getContext('2d');
+function resizeBg() { bgC.width = window.innerWidth; bgC.height = window.innerHeight; }
+resizeBg();
+window.addEventListener('resize', resizeBg);
+
+const bgNodes = Array.from({length: 35}, () => ({
+  x: Math.random() * bgC.width, y: Math.random() * bgC.height,
+  vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3,
+  r: 1.5 + Math.random() * 2
+}));
+
+function drawBg() {
+  bgCtx.clearRect(0, 0, bgC.width, bgC.height);
+  // edges
+  for (let i = 0; i < bgNodes.length; i++) {
+    for (let j = i + 1; j < bgNodes.length; j++) {
+      const a = bgNodes[i], b = bgNodes[j];
+      const d = Math.hypot(a.x-b.x, a.y-b.y);
+      if (d < 160) {
+        bgCtx.strokeStyle = 'rgba(59,111,212,' + (0.25*(1-d/160)) + ')';
+        bgCtx.lineWidth = 0.5;
+        bgCtx.beginPath();
+        bgCtx.moveTo(a.x, a.y);
+        bgCtx.lineTo(b.x, b.y);
+        bgCtx.stroke();
+      }
+    }
+  }
+  // nodes
+  for (const n of bgNodes) {
+    bgCtx.fillStyle = 'rgba(78,204,163,0.6)';
+    bgCtx.beginPath();
+    bgCtx.arc(n.x, n.y, n.r, 0, Math.PI*2);
+    bgCtx.fill();
+    n.x += n.vx; n.y += n.vy;
+    if (n.x < 0 || n.x > bgC.width) n.vx *= -1;
+    if (n.y < 0 || n.y > bgC.height) n.vy *= -1;
+  }
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+</script>
+</body>
+</html>

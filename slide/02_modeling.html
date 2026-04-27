@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modeling — GNN · News · Integration</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600&family=IBM+Plex+Sans:wght@300;400;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2234;
+    --accent: #3b6fd4;
+    --accent2: #e07b39;
+    --accent3: #4ecca3;
+    --accent4: #c084fc;
+    --text: #e8edf5;
+    --text-dim: #8899b0;
+    --border: #1e2d45;
+    --red: #ef4444;
+    --green: #10b981;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans','Noto Sans KR', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+  #bg-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    opacity: 0.12;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .deck {
+    position: relative;
+    z-index: 1;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .slide {
+    display: none;
+    width: 1040px;
+    max-width: 96vw;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 10px;
+    animation: fadeSlide 0.4s cubic-bezier(0.22,1,0.36,1);
+  }
+  .slide.active { display: flex; flex-direction: column; }
+  .slide::-webkit-scrollbar { width: 4px; }
+  .slide::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .slide-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  .section-tag {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 2px;
+    margin-bottom: 12px;
+  }
+  .section-tag.orange { background: var(--accent2); }
+  .section-tag.teal   { background: var(--accent3); color: #0a0e17; }
+  .section-tag.purple { background: var(--accent4); color: #0a0e17; }
+  .section-tag.red    { background: var(--red); }
+
+  .slide-title-main {
+    min-height: 70vh;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .slide-title-main h1 {
+    font-size: clamp(48px, 7vw, 82px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -3px;
+    color: var(--text);
+  }
+  .slide-title-main h1 span { color: var(--accent); }
+  .slide-title-main .subtitle {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    margin-top: 24px;
+  }
+  .slide-title-main .subtitle2 {
+    font-size: 16px;
+    color: var(--accent2);
+    margin-top: 12px;
+    font-weight: 600;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    align-items: start;
+  }
+  .three-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+  .four-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 14px;
+  }
+  .five-col {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+  .card.accent-left { border-left: 3px solid var(--accent); }
+  .card.accent-left-orange { border-left: 3px solid var(--accent2); }
+  .card.accent-left-teal { border-left: 3px solid var(--accent3); }
+  .card.accent-left-purple { border-left: 3px solid var(--accent4); }
+  .card.accent-left-red { border-left: 3px solid var(--red); }
+
+  h2 {
+    font-size: clamp(24px, 3.2vw, 34px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 18px;
+    color: var(--text);
+  }
+  h2 span { color: var(--accent); }
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+  h3.orange { color: var(--accent2); }
+  h3.teal   { color: var(--accent3); }
+  h3.purple { color: var(--accent4); }
+  h3.red    { color: var(--red); }
+
+  ul { list-style: none; padding: 0; }
+  ul li {
+    padding: 5px 0 5px 18px;
+    position: relative;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+  }
+  ul li:last-child { border-bottom: none; }
+  ul li::before {
+    content: '—';
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  ul li strong { color: var(--text); font-weight: 600; }
+
+  .math-block {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--accent3);
+    margin: 10px 0;
+    line-height: 1.7;
+    overflow-x: auto;
+  }
+  .math-block .comment { color: var(--text-dim); font-size: 12px; }
+  .math-block .keyword { color: var(--accent2); }
+  .math-block .highlight { color: var(--accent); font-weight: 600; }
+
+  pre.code {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.6;
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+  pre.code .kw { color: var(--accent2); }
+  pre.code .str { color: var(--accent3); }
+  pre.code .com { color: var(--text-dim); }
+  pre.code .fn { color: var(--accent); }
+  pre.code .num { color: var(--accent4); }
+
+  .big-stat {
+    font-size: clamp(36px, 5vw, 56px);
+    font-weight: 700;
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .big-stat.orange { color: var(--accent2); }
+  .big-stat.teal { color: var(--accent3); }
+
+  .quote-block {
+    border-left: 3px solid var(--accent2);
+    padding: 12px 18px;
+    font-style: italic;
+    color: var(--text-dim);
+    background: var(--surface);
+    border-radius: 0 6px 6px 0;
+    margin: 10px 0;
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  .quote-block cite {
+    display: block; margin-top: 6px; font-style: normal;
+    color: var(--accent2); font-size: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .matrix-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    margin: 8px 0;
+  }
+  .matrix-table th, .matrix-table td {
+    padding: 6px 8px;
+    text-align: left;
+    border: 1px solid var(--border);
+  }
+  .matrix-table th {
+    background: var(--surface2);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .matrix-table td { color: var(--text-dim); }
+  .matrix-table td.hot { color: var(--accent2); font-weight: 600; }
+  .matrix-table td.pos { color: var(--accent3); }
+  .matrix-table td.neg { color: var(--red); }
+  .matrix-table td.center { text-align: center; }
+
+  .progress {
+    position: fixed;
+    bottom: 0; left: 0;
+    height: 3px;
+    background: var(--accent);
+    z-index: 10;
+    transition: width 0.3s;
+  }
+  .nav-hint {
+    position: fixed;
+    bottom: 14px;
+    right: 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    opacity: 0.5;
+    z-index: 10;
+  }
+  .slide-counter {
+    position: fixed;
+    bottom: 14px;
+    left: 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    opacity: 0.7;
+    z-index: 10;
+  }
+  .sep { height: 1px; background: var(--border); margin: 16px 0; }
+
+  code {
+    font-family: 'IBM Plex Mono', monospace;
+    background: var(--surface2);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 12.5px;
+    color: var(--accent3);
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+  }
+  .badge.blue { background: rgba(59,111,212,0.2); color: var(--accent); }
+  .badge.orange { background: rgba(224,123,57,0.2); color: var(--accent2); }
+  .badge.teal { background: rgba(78,204,163,0.2); color: var(--accent3); }
+  .badge.purple { background: rgba(192,132,252,0.2); color: var(--accent4); }
+  .badge.red { background: rgba(239,68,68,0.2); color: var(--red); }
+  .gap { height: 12px; }
+  .gap-sm { height: 6px; }
+
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+  .flow .step {
+    flex: 1;
+    min-width: 140px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .flow .step .num {
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .flow .step .ttl {
+    color: var(--text);
+    font-weight: 600;
+    margin: 4px 0 2px;
+    font-size: 13px;
+  }
+  .flow .step .dim { color: var(--text-dim); font-size: 11px; }
+  .flow .arr {
+    display: flex;
+    align-items: center;
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 16px;
+  }
+
+  p.lead {
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+  .tag-inline {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--accent3);
+    background: rgba(78,204,163,0.1);
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin: 0 2px;
+  }
+
+  /* === 슬라이드 하단 설명 박스 === */
+  .slide-explanation {
+    margin-top: 22px;
+    padding: 16px 20px 14px;
+    background: rgba(78, 204, 163, 0.06);
+    border: 1px solid rgba(78, 204, 163, 0.22);
+    border-left: 3px solid var(--accent3);
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-dim);
+  }
+  .slide-explanation .exp-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--accent3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .slide-explanation p { margin: 0 0 7px; }
+  .slide-explanation p:last-child { margin-bottom: 0; }
+  .slide-explanation strong { color: var(--text); font-weight: 600; }
+  .slide-explanation .term {
+    color: var(--accent2);
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+  .slide-explanation .kv {
+    display: block;
+    margin: 4px 0 4px 10px;
+    padding-left: 10px;
+    border-left: 2px solid var(--border);
+  }
+  .slide-explanation .kv .k {
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="deck">
+
+<!-- ====== SLIDE 1: TITLE ====== -->
+<div class="slide slide-title-main active" data-index="0">
+  <div class="slide-num">Deck 2 / 3 · Modeling · For AI Engineers</div>
+  <h1>GNN × News × <span>Integration</span><br>Modeling</h1>
+  <div class="subtitle">GCN · GAT · GRAPHSAGE · TGN · EVOLVEGCN — STOCK GNN 4편 — NEWS NLP — INTEGRATION 4 LEVELS</div>
+  <div class="subtitle2">왜 graph-level integration 이 본 시리즈의 핵심인가</div>
+  <div class="gap"></div>
+  <div class="gap"></div>
+  <p style="color:var(--text-dim);font-size:14px;max-width:680px;line-height:1.7;">
+    Deck 1 에서 만든 <strong style="color:var(--text)">9 자산 동적 그래프</strong>가 입력으로 준비됐다.<br>
+    이 Deck 은 <strong style="color:var(--text)">그 위에 어떤 모형을 얹을지</strong>,<br>
+    그리고 <strong style="color:var(--text)">뉴스/이벤트 신호를 어떻게 모형에 결합할지</strong>를 다룬다.
+  </p>
+  <div class="slide-explanation">
+    <div class="exp-title">이 Deck 의 학습 목표</div>
+    <p><strong>① 모형 비교</strong>: GCN 외에 GAT, GraphSAGE, TGN, EvolveGCN 이 무엇을 다르게 하는지. 각자의 장단점과 본 9 자산 그래프 환경에서의 적합성.</p>
+    <p><strong>② 주식 도메인 GNN 4 편</strong>: Feng et al. (2019), HATS (2019), Sawhney et al. (2020), REST (2021). 본 시리즈가 거인의 어깨 위에 서 있는 그 거인들.</p>
+    <p><strong>③ 금융 NLP 흐름</strong>: 사전 기반 (Loughran-McDonald 2011) → BERT 기반 (FinBERT 2019) → 금융 LLM (BloombergGPT 2023). 그리고 외생 텍스트 지표 GDELT / GPR / EPU.</p>
+    <p><strong>④ 통합 4 수준</strong>: 뉴스를 모형에 결합하는 네 가지 깊이 — feature / output / attention / graph. 본 시리즈가 왜 graph-level 을 핵심으로 두는지.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 2: 모형 가족 한 장 ====== -->
+<div class="slide" data-index="1">
+  <div class="slide-num">02 / GNN family overview</div>
+  <span class="section-tag">Map</span>
+  <h2>GNN 가족 — <span>한 장 지도</span></h2>
+  <p class="lead">본 시리즈가 다루는 5 가지 GNN 모형. 모두 같은 message passing 의 변주.</p>
+  <table class="matrix-table">
+    <tr><th>모형</th><th>제안 (연도)</th><th>핵심 차별점</th><th>본 시리즈에서의 위치</th></tr>
+    <tr><td><strong>GCN</strong></td><td>Kipf &amp; Welling 2017</td><td>차수 정규화된 평균 집계</td><td>Phase 1 baseline</td></tr>
+    <tr><td><strong>GAT</strong></td><td>Veličković 2018</td><td>이웃별 어텐션 가중치 학습</td><td>소규모 그래프 핵심 이웃 선별</td></tr>
+    <tr><td><strong>GraphSAGE</strong></td><td>Hamilton 2017</td><td>샘플링 + inductive</td><td>대규모 그래프로 사전학습 후 전이</td></tr>
+    <tr><td><strong>TGN</strong></td><td>Rossi 2020</td><td>이벤트 메모리, 시간-연속 학습</td><td>동적 그래프의 후속</td></tr>
+    <tr><td><strong>EvolveGCN</strong></td><td>Pareja 2020</td><td>GCN 가중치 자체가 RNN 으로 진화</td><td>regime-switching 가설과 부합</td></tr>
+  </table>
+  <div class="gap"></div>
+  <div class="card accent-left-orange">
+    <h3 class="orange">공통 framework: Message Passing</h3>
+    <div class="math-block">
+<span class="comment"># 모든 GNN 의 일반 형태</span>
+<span class="keyword">m_{i→j}</span>  = MESSAGE( h_i, h_j, e_{ij} )
+<span class="keyword">a_j</span>      = AGGREGATE( {m_{i→j}} for i in N(j) )
+<span class="keyword">h'_j</span>     = UPDATE( h_j, a_j )
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">GCN/GAT/GraphSAGE 의 차이는 <strong>MESSAGE · AGGREGATE · UPDATE</strong> 함수의 선택. TGN/EvolveGCN 은 여기에 시간 차원이 추가된다.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 모형 선택의 의사 결정 트리</div>
+    <p><strong>그래프 크기 작고 (≤100 노드) 시간성 있다면</strong>: GCN baseline → GAT (어텐션 효과 있는지) → 옵션으로 동적 변형. 본 시리즈가 이 케이스.</p>
+    <p><strong>그래프 크기 크고 (≥10K 노드) inductive 필요</strong>: GraphSAGE. 새 노드가 추가될 때 재학습 없이 추론 가능.</p>
+    <p><strong>이벤트 시간 정밀도가 중요</strong> (분/초 단위 시점 정보) : TGN. 노드별 메모리에 새 이벤트가 도착할 때마다 갱신.</p>
+    <p><strong>그래프 구조 자체가 시간에 따라 빠르게 진화</strong>: EvolveGCN. 가중치 W^(t) 가 RNN 으로 시간 따라 변함.</p>
+    <p><strong>본 시리즈에 어떻게 적용하나</strong>: 9 자산 / 일별 / 시간성 있음 → GCN baseline 이 정답. 어텐션 효과 검증을 위해 GAT 도 ablation. TGN/EvolveGCN 은 후속 연구로 남겨둠.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 3: GCN core ====== -->
+<div class="slide" data-index="2">
+  <div class="slide-num">03 / GCN core</div>
+  <span class="section-tag">Model</span>
+  <h2>GCN — <span>한 장 정리</span></h2>
+  <p class="lead">Kipf &amp; Welling (ICLR 2017). 본 시리즈의 모든 GNN 의 출발점.</p>
+  <div class="math-block">
+H<sup>(l+1)</sup> = σ( <span class="highlight">D̃<sup>−1/2</sup> Ã D̃<sup>−1/2</sup></span> · H<sup>(l)</sup> · W<sup>(l)</sup> )
+  </div>
+  <div class="gap"></div>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left">
+        <h3>의미 풀이</h3>
+        <ul>
+          <li><strong>Ã = A + I</strong>: 자기 정보 보존</li>
+          <li><strong>D̃<sup>−1/2</sup> ... D̃<sup>−1/2</sup></strong>: 차수 정규화 → 학습 안정</li>
+          <li><strong>H<sup>(l)</sup> W<sup>(l)</sup></strong>: 선형 변환</li>
+          <li><strong>σ</strong>: ReLU 등 비선형</li>
+          <li>한 layer 가 끝나면 각 노드는 자신 + 직접 이웃 정보를 합한 표현을 가짐</li>
+        </ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">2-layer 가 표준인 이유</h3>
+        <ul>
+          <li>1-layer: 직접 이웃만</li>
+          <li>2-layer: 이웃의 이웃까지 (대부분의 그래프에서 충분)</li>
+          <li>3+ layer: over-smoothing → 노드 표현 비슷해짐</li>
+          <li>Transformer 가 12-24 layer 인 것과 정반대</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">본 시리즈 적용 — 코드 한 장</h3>
+        <pre class="code">
+<span class="kw">class</span> <span class="fn">GCNRegressor</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, in_dim,
+                 hidden=<span class="num">32</span>, target=<span class="num">0</span>):
+        <span class="kw">super</span>().__init__()
+        self.l1 = nn.Linear(in_dim, hidden)
+        self.l2 = nn.Linear(hidden, hidden)
+        self.head = nn.Linear(hidden, <span class="num">1</span>)
+        self.target = target
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, A_norm, X):
+        h = F.relu(A_norm @ self.l1(X))
+        h = F.dropout(h, <span class="num">0.2</span>,
+                      training=self.training)
+        h = A_norm @ self.l2(h)
+        <span class="kw">return</span> self.head(h[self.target])
+        </pre>
+        <p style="color:var(--text-dim);font-size:12px;font-style:italic;">→ A_norm 은 미리 D̃<sup>−1/2</sup> Ã D̃<sup>−1/2</sup> 로 정규화된 행렬. target=0 은 9 자산 중 WTI 의 인덱스.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · CNN 과의 정확한 비교</div>
+    <p>이미지 CNN: 픽셀 (i, j) 의 새 값 = (i±1, j±1) 의 학습된 가중합. 격자 안에서 옆 픽셀과 가중평균.</p>
+    <p>GCN: 노드 i 의 새 값 = N(i) (이웃들) 의 차수 정규화 평균에 학습 W 곱. 임의 그래프 안에서 이웃과 가중평균.</p>
+    <p><strong>같은 점</strong>: 둘 다 message passing. 둘 다 layer 를 쌓아 receptive field 확대.</p>
+    <p><strong>다른 점</strong>: CNN 의 가중치는 "위/오른/위왼/..." 처럼 위치별 W. GCN 의 가중치는 모든 이웃이 공유 (W 한 개). 이건 그래프가 noeud 순서가 없기 때문 — 임의 permutation invariance.</p>
+    <p>이 permutation invariance 가 GCN 의 강점이자 약점. 강점: 노드 순서 바꿔도 같은 결과. 약점: 어떤 이웃이 더 중요한지 학습할 수 없다 → GAT 가 이걸 풂 (다음 슬라이드).</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 4: GAT ====== -->
+<div class="slide" data-index="3">
+  <div class="slide-num">04 / GAT</div>
+  <span class="section-tag orange">Model</span>
+  <h2>GAT — <span>어텐션으로 이웃 선별</span></h2>
+  <p class="lead">Veličković et al. (ICLR 2018). 소규모 그래프에서 핵심 이웃을 자동으로 강조.</p>
+  <div class="math-block">
+<span class="comment"># 어텐션 계산</span>
+<span class="keyword">e_ij</span> = LeakyReLU( a · [W h_i || W h_j] )
+
+<span class="comment"># 이웃 j 에 대해 정규화</span>
+<span class="keyword">α_ij</span> = softmax_j( e_ij )    over j ∈ N(i)
+
+<span class="comment"># 집계</span>
+h'_i = σ( Σ_{j ∈ N(i)} α_ij · W h_j )
+  </div>
+  <div class="gap"></div>
+  <div class="three-col">
+    <div class="card accent-left-orange">
+      <h3 class="orange">GCN vs GAT</h3>
+      <ul>
+        <li>GCN: 가중치 = 차수 정규화 (고정)</li>
+        <li>GAT: 가중치 = 학습된 어텐션 α_ij</li>
+        <li>같은 그래프에서 같은 노드라도 GAT 는 task 에 따라 다른 이웃을 강조</li>
+      </ul>
+    </div>
+    <div class="card accent-left-teal">
+      <h3 class="teal">Multi-head 안정화</h3>
+      <ul>
+        <li>α_ij 가 학습 초기에 불안정 → multi-head 평균</li>
+        <li>보통 4 ~ 8 head</li>
+        <li>각 head 가 다른 attention pattern 학습</li>
+      </ul>
+    </div>
+    <div class="card accent-left-purple">
+      <h3 class="purple">9 자산에서 의미</h3>
+      <ul>
+        <li>"WTI 입장에서 어떤 이웃이 가장 중요한가" 가 시점·시장 국면에 따라 달라짐</li>
+        <li>평상시: Brent / Gasoline 강조</li>
+        <li>위기 시: Gold / VIX / DXY 강조</li>
+        <li>이걸 자동 학습</li>
+      </ul>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left">
+    <h3>해석성 — Attention 시각화</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">학습 후 α_ij 를 시점별로 추출하면 <strong>"이 시점에 모형이 어떤 이웃에 가장 attend 했는가"</strong> 의 attention map 이 나온다.</p>
+    <svg viewBox="0 0 660 280" style="width:100%;height:auto;background:#0a0e17;border-radius:6px;margin-top:8px;">
+      <g font-family="IBM Plex Mono" font-size="11" fill="#8899b0">
+        <text x="160" y="20" text-anchor="middle">평상시 attention (α)</text>
+        <text x="500" y="20" text-anchor="middle">위기 시 attention (α)</text>
+      </g>
+      <!-- 평상시: WTI -> Brent 가장 굵음 -->
+      <line x1="160" y1="150" x2="80"  y2="80"  stroke="#3b6fd4" stroke-width="6" opacity="0.9"/>
+      <text x="100" y="70" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="11" font-weight="700">.45</text>
+      <line x1="160" y1="150" x2="240" y2="80"  stroke="#3b6fd4" stroke-width="3.5" opacity="0.7"/>
+      <text x="220" y="70" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="10">.21</text>
+      <line x1="160" y1="150" x2="80"  y2="220" stroke="#3b6fd4" stroke-width="2" opacity="0.55"/>
+      <text x="60" y="245" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="10">.12</text>
+      <line x1="160" y1="150" x2="240" y2="220" stroke="#3b6fd4" stroke-width="1.5" opacity="0.45"/>
+      <text x="245" y="245" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="10">.08</text>
+      <line x1="160" y1="150" x2="60"  y2="150" stroke="#3b6fd4" stroke-width="2.5" opacity="0.6"/>
+      <text x="40" y="170" fill="#3b6fd4" font-family="IBM Plex Mono" font-size="10">.14</text>
+      <circle cx="160" cy="150" r="22" fill="#e07b39"/><text x="160" y="155" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" font-family="IBM Plex Mono">WTI</text>
+      <circle cx="80"  cy="80"  r="16" fill="#3b6fd4"/><text x="80"  y="84"  text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">Brent</text>
+      <circle cx="240" cy="80"  r="16" fill="#3b6fd4"/><text x="240" y="84"  text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">Gas</text>
+      <circle cx="80"  cy="220" r="16" fill="#c084fc"/><text x="80"  y="224" text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">Gold</text>
+      <circle cx="240" cy="220" r="16" fill="#ef4444"/><text x="240" y="224" text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">VIX</text>
+      <circle cx="60"  cy="150" r="16" fill="#3b6fd4"/><text x="60"  y="154" text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">NG</text>
+      <!-- 위기 시: WTI -> Gold/VIX/DXY 굵음 -->
+      <line x1="500" y1="150" x2="420" y2="80"  stroke="#ef4444" stroke-width="2.5" opacity="0.6"/>
+      <text x="400" y="70" fill="#ef4444" font-family="IBM Plex Mono" font-size="10">.14</text>
+      <line x1="500" y1="150" x2="580" y2="80"  stroke="#ef4444" stroke-width="2" opacity="0.5"/>
+      <text x="565" y="70" fill="#ef4444" font-family="IBM Plex Mono" font-size="10">.10</text>
+      <line x1="500" y1="150" x2="420" y2="220" stroke="#ef4444" stroke-width="5.5" opacity="0.9"/>
+      <text x="395" y="245" fill="#ef4444" font-family="IBM Plex Mono" font-size="11" font-weight="700">.32</text>
+      <line x1="500" y1="150" x2="580" y2="220" stroke="#ef4444" stroke-width="6" opacity="0.95"/>
+      <text x="585" y="245" fill="#ef4444" font-family="IBM Plex Mono" font-size="11" font-weight="700">.36</text>
+      <line x1="500" y1="150" x2="400" y2="150" stroke="#ef4444" stroke-width="2" opacity="0.5"/>
+      <text x="380" y="170" fill="#ef4444" font-family="IBM Plex Mono" font-size="10">.08</text>
+      <circle cx="500" cy="150" r="22" fill="#e07b39"/><text x="500" y="155" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" font-family="IBM Plex Mono">WTI</text>
+      <circle cx="420" cy="80"  r="16" fill="#3b6fd4"/><text x="420" y="84"  text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">Brent</text>
+      <circle cx="580" cy="80"  r="16" fill="#3b6fd4"/><text x="580" y="84"  text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">Gas</text>
+      <circle cx="420" cy="220" r="16" fill="#c084fc"/><text x="420" y="224" text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">Gold</text>
+      <circle cx="580" cy="220" r="16" fill="#ef4444"/><text x="580" y="224" text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">VIX</text>
+      <circle cx="400" cy="150" r="16" fill="#3b6fd4"/><text x="400" y="154" text-anchor="middle" fill="#fff" font-size="9" font-family="IBM Plex Mono">NG</text>
+    </svg>
+    <p style="color:var(--text-dim);font-size:12px;margin-top:6px;line-height:1.5;">엣지 두께 = α_ij. 평상시 WTI 가 Brent (.45) 에 가장 attend, 위기 시 VIX (.36), Gold (.32) 로 attention 이 이동. 모형이 시장 국면을 자동 학습.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · Transformer 의 attention 과 GAT 의 attention</div>
+    <p>둘 다 "softmax( query · key )" 의 정신을 공유하지만 입력 구조가 다르다.</p>
+    <p><strong>Transformer</strong>: 모든 토큰 쌍에 attention. 즉 fully-connected graph 위의 attention. 시퀀스 길이 N 이면 N² 어텐션.</p>
+    <p><strong>GAT</strong>: 그래프의 엣지가 있는 쌍에만 attention. sparse attention. 9 자산 × 평균 차수 4 = 36 어텐션 (vs fully-connected 의 81).</p>
+    <p><strong>왜 본 시리즈에서 GAT 가 의미 있나</strong>: 9 자산 그래프에서 "어떤 이웃이 중요한지" 가 시점에 따라 다르다. 평상시 WTI 에 가장 영향 주는 건 Brent (같은 원유). 그러나 2020 음가격 같은 위기엔 갑자기 VIX (위험심리) 가 더 중요해질 수 있다. GAT 의 α_ij 가 이걸 학습한다.</p>
+    <p>"GAT 가 GCN 보다 나을 것이다" 가 자동 보장은 아니다. 데이터가 적으면 어텐션이 노이즈를 학습할 수도 있다 → 반드시 ablation.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 5: GraphSAGE ====== -->
+<div class="slide" data-index="4">
+  <div class="slide-num">05 / GraphSAGE</div>
+  <span class="section-tag teal">Model</span>
+  <h2>GraphSAGE — <span>샘플링 기반 inductive</span></h2>
+  <p class="lead">Hamilton, Ying, Leskovec (NeurIPS 2017). 본 시리즈에선 직접 쓰지 않지만 사전학습 → 전이 단계에서 활용 가능.</p>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left">
+        <h3>핵심 차이 1: Inductive</h3>
+        <ul>
+          <li><strong>GCN/GAT</strong>: transductive. 학습 시 본 노드만 추론 가능. 새 노드가 추가되면 재학습 필요</li>
+          <li><strong>GraphSAGE</strong>: inductive. 학습된 W 를 새 노드에도 그대로 적용</li>
+          <li>대규모 동적 그래프 (소셜 네트워크 등) 에 필수</li>
+        </ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">핵심 차이 2: 샘플링</h3>
+        <ul>
+          <li>이웃이 1000 개 있어도 그중 K=10 만 샘플</li>
+          <li>큰 그래프에서 효율 ↑</li>
+          <li>9 자산처럼 작은 그래프에선 사용 안 함</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="math-block">
+<span class="comment"># GraphSAGE layer (mean aggregator)</span>
+S = sample( N(v), K=<span class="keyword">10</span> )
+
+<span class="keyword">h_S</span> = MEAN( {h_u for u in S} )
+
+<span class="keyword">h'_v</span> = σ( W · CONCAT( h_v, h_S ) )
+
+<span class="comment"># aggregator 선택</span>
+<span class="comment">- mean: GCN 과 가장 비슷</span>
+<span class="comment">- LSTM: 순서 가정 (실험적)</span>
+<span class="comment">- pooling: max/sum + MLP</span>
+      </div>
+      <div class="gap-sm"></div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">본 시리즈에서의 활용</h3>
+        <ul>
+          <li>9 자산만으론 GraphSAGE 의 의미 ↓</li>
+          <li>대안: 에너지 관련 기업 수백 개 그래프로 GraphSAGE 사전학습 → 9 자산 그래프로 fine-tune</li>
+          <li>이게 §3.4 의 "소규모 그래프 완화책" 중 전이학습 부분</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 사전학습 + 전이의 의미</div>
+    <p>현대 NLP 는 거의 다 "BERT 사전학습 + 다운스트림 fine-tune" 패턴이다. GNN 도 같은 방향으로 진화 중이다.</p>
+    <p>본 시리즈처럼 9 자산 / 7 년 데이터만으로는 GNN 이 충분히 학습할 데이터가 부족할 수 있다. 대안:</p>
+    <p style="margin-left:10px;">① <strong>대규모 사전학습</strong>: 에너지·금융 관련 기업 500 개의 5 년 일별 수익률 그래프로 GraphSAGE 학습. 목적은 "노드 표현이 의미 있게 분리되도록" (대조 학습 등).</p>
+    <p style="margin-left:10px;">② <strong>9 자산 그래프로 transfer</strong>: 사전학습 가중치를 W 의 초기값으로 두고 본 시리즈 task 로 fine-tune.</p>
+    <p>이 흐름이 작동하려면 사전학습 도메인과 본 시리즈 도메인이 충분히 비슷해야 한다. 에너지 기업 → WTI 자산의 transfer 는 합리적이지만, 비교 실험으로 검증 필요.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 6: TGN ====== -->
+<div class="slide" data-index="5">
+  <div class="slide-num">06 / TGN</div>
+  <span class="section-tag purple">Dynamic</span>
+  <h2>TGN — <span>이벤트 메모리 기반 동적 GNN</span></h2>
+  <p class="lead">Rossi et al. (ICML Workshop 2020). 시간-연속 그래프의 표준.</p>
+  <div class="card accent-left-purple">
+    <h3 class="purple">왜 TGN 이 필요한가</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">Deck 1 의 rolling correlation 방식은 <strong>매일 그래프를 새로 만든다</strong>. 어제 그래프와 오늘 그래프 사이에 정보 단절이 있다. TGN 은 이 단절을 메우려고 <strong>각 노드에 메모리 hidden state 를 두고 새 이벤트가 도착할 때마다 즉시 갱신</strong>한다.</p>
+  </div>
+  <div class="gap"></div>
+  <div class="three-col">
+    <div class="card accent-left">
+      <h3>① Memory Module</h3>
+      <ul>
+        <li>각 노드에 hidden state s_i(t)</li>
+        <li>이벤트 발생 시 갱신</li>
+        <li>RNN/GRU 와 비슷한 방식</li>
+      </ul>
+    </div>
+    <div class="card accent-left-orange">
+      <h3 class="orange">② Message Function</h3>
+      <ul>
+        <li>이벤트 (src, dst, t, x) 가 들어옴</li>
+        <li>두 노드의 메모리에 영향</li>
+        <li>m = MLP(s_src, s_dst, t, x)</li>
+      </ul>
+    </div>
+    <div class="card accent-left-teal">
+      <h3 class="teal">③ Embedding</h3>
+      <ul>
+        <li>추론 시점 t 의 노드 임베딩</li>
+        <li>= attention(s_i(t), 이웃들)</li>
+        <li>이걸 다운스트림 task 에</li>
+      </ul>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-teal">
+    <h3 class="teal">원유 도메인 적용 시나리오</h3>
+    <ul>
+      <li>"OPEC 감산 발표" 이벤트가 시각 t = 14:30 GMT 에 도착</li>
+      <li>WTI 와 Brent 노드 메모리가 즉시 갱신 (이벤트 카테고리 = opec, severity = 4)</li>
+      <li>그 후 t = 14:35 의 가격 예측 시 갱신된 메모리가 반영</li>
+      <li>일별 빈도가 아닌 <strong>분/초 빈도의 이벤트 처리</strong>가 자연스럽다</li>
+    </ul>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · TGN 이 본 시리즈에 들어오면</div>
+    <p>현재 본 시리즈는 일별 데이터 + rolling correlation 으로 출발한다. 이 정도 시간 정밀도에서는 GCN baseline 으로 충분할 수 있다.</p>
+    <p>그러나 후속 연구로 (a) 분 단위 가격 데이터, (b) 분 단위 뉴스 도착, (c) 이벤트 시점이 정확히 marking 된 경우엔 TGN 이 자연스러운 선택이다.</p>
+    <p><strong>RNN 과의 비교</strong>: 단일 시계열 RNN 은 시점별 hidden state 를 갱신한다. TGN 은 그 발상을 <strong>그래프의 모든 노드에</strong> 확장한 것. "노드별 RNN + 노드 간 메시지 전달" 이라고 봐도 된다.</p>
+    <p><strong>한계</strong>: 메모리 갱신 순서가 학습에 영향을 준다. 같은 batch 안의 이벤트들의 시간 순서를 정확히 보존해야 한다 — 구현 복잡도 ↑.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 7: EvolveGCN ====== -->
+<div class="slide" data-index="6">
+  <div class="slide-num">07 / EvolveGCN</div>
+  <span class="section-tag purple">Dynamic</span>
+  <h2>EvolveGCN — <span>가중치 자체가 시간에 따라 진화</span></h2>
+  <p class="lead">Pareja et al. (AAAI 2020). TGN 과 다른 접근으로 동적 그래프를 다룸.</p>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-purple">
+        <h3 class="purple">접근의 차이</h3>
+        <ul>
+          <li><strong>TGN</strong>: 노드 메모리가 시간에 따라 진화</li>
+          <li><strong>EvolveGCN</strong>: GCN layer 의 가중치 W^(t) 자체가 RNN 으로 시간에 따라 진화</li>
+          <li>그래프 구조뿐 아니라 <strong>모형의 결합 방식</strong>이 시변</li>
+        </ul>
+      </div>
+      <div class="gap"></div>
+      <div class="math-block">
+<span class="comment"># EvolveGCN-H (hidden state 기반)</span>
+<span class="keyword">W^(t)</span> = GRU( W^(t-1), H^(t) )
+
+<span class="comment"># 매 시점 W 가 다름</span>
+H^(l+1, t) = σ( Â^(t) H^(l, t) W^(l, t) )
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">장단점</h3>
+        <ul>
+          <li>+ 그래프 + 모형 동시 시변 → 표현력 ↑</li>
+          <li>+ 명확한 lifecycle 있는 도메인 (거래·소셜) 에 적합</li>
+          <li>− TGN 보다 학습 부담 큼</li>
+          <li>− 9 자산 같은 작은 도메인엔 과도</li>
+        </ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">원유 도메인에서의 가설</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">원유 시장이 <strong>평상시 / 위기 시 두 체제</strong>로 학습된다는 regime-switching 가설과 잘 맞는다. EvolveGCN 의 W^(t) 가 자동으로 두 체제를 다른 가중치로 표현할 수 있다.</p>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left">
+    <h3>본 시리즈에서의 위치</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">9 자산 / 일별 / 7 년 환경에선 EvolveGCN 이 baseline 보다 나을 것이라 자동 보장이 안 된다. 후속 연구 단계에서 (a) 더 많은 자산, (b) 더 긴 시계열, (c) 명확한 regime label 이 있을 때 시도할 만하다.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · TGN vs EvolveGCN — 어느 쪽이 정답인가</div>
+    <p>둘 다 동적 그래프를 다루지만 가정이 다르다.</p>
+    <p><strong>TGN 가정</strong>: 노드의 표현이 시간에 따라 변한다. 그래프 구조는 비교적 안정적이거나, 이벤트 단위로 incremental 변화.</p>
+    <p><strong>EvolveGCN 가정</strong>: 그래프의 dynamics 자체가 (예: regime) 변한다. 노드 표현 갱신 방식의 함수가 달라져야 한다.</p>
+    <p><strong>실증적으로</strong>: TGN 이 일반적으로 더 안정적이고 데이터 효율도 좋다. EvolveGCN 은 명확한 regime 이 있을 때 (예: 금융 위기 전후) 효과적.</p>
+    <p>본 시리즈에서 두 모형 다 직접 적용은 후속 연구로 두고, Deck 2 에서 <strong>"동적 그래프의 두 표준 접근"</strong> 으로만 소개한다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 8: 주식 GNN — Feng & HATS ====== -->
+<div class="slide" data-index="7">
+  <div class="slide-num">08 / Stock GNN ① Feng &amp; HATS</div>
+  <span class="section-tag">Prior art</span>
+  <h2>주식 도메인 GNN — <span>Feng et al. &amp; HATS</span></h2>
+  <p class="lead">본 시리즈가 거인의 어깨 위에 서 있는 그 거인들 중 첫 두 편.</p>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left">
+        <h3>Feng et al. (TOIS 2019)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"Temporal relational ranking for stock prediction." 기업 간 산업 분류 + Wikipedia 관계 그래프 위에서 <strong>시계열 관계 랭킹 (temporal relational ranking)</strong> 을 수행. 주식 수익률의 절대값보다 <strong>순위</strong> 를 예측하는 게 더 안정적이라는 통찰.</p>
+        <ul>
+          <li>그래프: <strong>정적</strong> (산업·Wikipedia)</li>
+          <li>입력: 가격 시퀀스</li>
+          <li>출력: 주식 수익률 랭킹</li>
+          <li>본 시리즈와의 차이: 정적 그래프 vs 동적 그래프</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">HATS — Kim et al. (ICLR W 2019)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"Hierarchical Graph Attention Network for Stock Movement Prediction." 기업 간 관계가 <strong>여러 유형</strong> (같은 산업 / 같은 공급망 / 같은 지역 ...) 임을 활용. 유형별로 다른 어텐션을 학습하고 계층적으로 결합.</p>
+        <ul>
+          <li>그래프: <strong>관계 유형별 계층</strong></li>
+          <li>입력: 가격 + 관계 유형</li>
+          <li>출력: 주가 방향성 (up/down)</li>
+          <li>본 시리즈와의 차이: 9 자산은 관계 유형이 적음</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-teal">
+    <h3 class="teal">두 편의 공통 메시지</h3>
+    <ul>
+      <li><strong>"관계 구조가 예측을 돕는다"</strong> — 단순 시계열보다 관계 그래프 + 시계열이 좋다</li>
+      <li>그러나 두 편 다 <strong>주식</strong> 도메인. 원유·에너지·원자재는 빈 영역 (서베이 Gap A 의 직접 근거)</li>
+      <li>Feng 의 정적 그래프 vs HATS 의 관계 유형별 — 본 시리즈는 둘과 또 다른 동적 그래프 + 뉴스 신호 기반 엣지 조정</li>
+    </ul>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 왜 주식이 아닌 원유인가</div>
+    <p>주식 도메인 GNN 연구는 5 년 넘게 풍부하다 (Feng, HATS, REST, Sawhney, ...). 원유는 거의 빈 영역이다. 두 가지 이유가 동시에 작용한다.</p>
+    <p style="margin-left:10px;"><strong>① 노드 수가 적다</strong>: 주식은 수천 개. 원유 관련 자산은 수십 개. GNN 의 "큰 그래프" 매력이 약하다.</p>
+    <p style="margin-left:10px;"><strong>② 이미 잘 알려진 관계</strong>: 주식은 산업 분류·공급망 같은 정적 관계가 풍부. 원유는 그런 정적 graph 의 정보가 빈약 (몇 안 되는 자산이 모두 시변 관계).</p>
+    <p>그렇기 때문에 원유 도메인의 GNN 적용은 <strong>다른 가치</strong>를 추구해야 한다 — 본 시리즈가 답하는 게 (a) 시변 관계 그래프, (b) 뉴스 인식 엣지 조정, (c) unseen-event robustness 의 결합.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 9: 주식 GNN — Sawhney & REST ====== -->
+<div class="slide" data-index="8">
+  <div class="slide-num">09 / Stock GNN ② Sawhney &amp; REST</div>
+  <span class="section-tag">Prior art</span>
+  <h2>주식 도메인 GNN — <span>Sawhney et al. &amp; REST</span></h2>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">Sawhney et al. (EMNLP 2020)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"Deep Attentive Learning for Stock Movement Prediction From Social Media Text and Company Correlations." 기업 간 상관관계 그래프 + 소셜 미디어 텍스트를 <strong>어텐션 기반</strong>으로 결합한 첫 표준 모델.</p>
+        <ul>
+          <li>그래프: <strong>상관관계 (correlation graph)</strong></li>
+          <li>입력: 가격 + 소셜 텍스트 (트윗 등)</li>
+          <li>통합 수준: <strong>Attention</strong> (다음 슬라이드에서 다룸)</li>
+          <li>본 시리즈와 가장 가까운 선행 연구</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-purple">
+        <h3 class="purple">REST — Xu et al. (WWW 2021)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"REST: Relational Event-driven Stock Trend Forecasting." 관계형 이벤트 (relational event) 의 전파를 <strong>명시적으로 모형화</strong>. 이벤트가 발생했을 때 관련 종목으로 정보가 확산되는 구조를 GNN 으로 학습.</p>
+        <ul>
+          <li>그래프: <strong>relational event graph</strong></li>
+          <li>입력: 이벤트 구조 (주체, 행위, 객체)</li>
+          <li>통합 수준: <strong>Graph-level</strong></li>
+          <li>본 시리즈가 직접 영감을 받은 선행 연구</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-orange">
+    <h3 class="orange">왜 REST 가 본 시리즈의 핵심 reference 인가</h3>
+    <ul>
+      <li>주식 도메인 GNN 중 <strong>유일하게</strong> graph-level integration 을 시도한 연구</li>
+      <li>"이벤트가 그래프 구조에 영향을 준다" 는 발상의 직접 선례</li>
+      <li>그러나 <strong>주식</strong> 도메인이라, 원유 도메인 적용은 본 시리즈의 빈 곳 (Gap B)</li>
+      <li>본 시리즈가 REST 의 "graph-level" 정신을 <strong>원유 도메인 + 카테고리 기반 엣지 조정</strong> 으로 구체화</li>
+    </ul>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 4 편을 한 줄씩 정리하면</div>
+    <p>본 시리즈가 인용하는 주식 GNN 4 편의 차이를 한 표로:</p>
+    <p style="margin-left:10px;">① <strong>Feng (2019)</strong>: 정적 산업 그래프 + 가격 → 수익률 랭킹</p>
+    <p style="margin-left:10px;">② <strong>HATS (2019)</strong>: 관계 유형별 계층 어텐션 → 주가 방향성</p>
+    <p style="margin-left:10px;">③ <strong>Sawhney (2020)</strong>: 상관 그래프 + 소셜 텍스트 어텐션 → 주가 방향성</p>
+    <p style="margin-left:10px;">④ <strong>REST (2021)</strong>: 관계형 이벤트 그래프 → graph-level 통합</p>
+    <p>네 편의 흐름을 보면 <strong>"정적 → 관계 유형 → 텍스트 어텐션 → 그래프 수준 이벤트"</strong> 로 점점 깊은 통합으로 진화. 본 시리즈는 이 흐름의 다음 단계 — <strong>원유 도메인 + 동적 그래프 + 그래프 수준 통합 + unseen-event robustness</strong> — 를 채운다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 10: GNN 쟁점 ====== -->
+<div class="slide" data-index="9">
+  <div class="slide-num">10 / GNN issues</div>
+  <span class="section-tag red">Caveats</span>
+  <h2>GNN 적용 시 <span>3 가지 쟁점</span></h2>
+  <p class="lead">"GNN 을 쓰면 무조건 좋다" 는 자동 보장이 없다. 본 시리즈가 정직하게 다뤄야 할 한계.</p>
+  <div class="three-col">
+    <div class="card accent-left-red">
+      <h3 class="red">① 그래프 의미적 타당성</h3>
+      <ul>
+        <li>상관관계 ≠ 인과관계</li>
+        <li>"WTI–Brent 강한 상관" 은 둘 다 같은 거시 요인에 반응하는 결과일 뿐, 한쪽이 다른 쪽을 일으키는 게 아니다</li>
+        <li>엣지가 <strong>경제적으로 해석 가능</strong>해야 신뢰 가능</li>
+      </ul>
+    </div>
+    <div class="card accent-left-orange">
+      <h3 class="orange">② 동적 그래프 안정성</h3>
+      <ul>
+        <li>Rolling 윈도우 너무 짧 → 매일 그래프 변화로 학습 불안정</li>
+        <li>Over-smoothing (Li, Han, Wu 2018): layer 깊어질수록 노드 표현 비슷해짐</li>
+        <li>9 자산 같은 작은 그래프에서 더 심각</li>
+      </ul>
+    </div>
+    <div class="card accent-left-purple">
+      <h3 class="purple">③ 소규모 그래프</h3>
+      <ul>
+        <li>9 ~ 10 노드에선 GNN 의 구조적 이점 약함</li>
+        <li>MLP, LSTM, XGBoost 가 같은 정확도 낼 수 있음</li>
+        <li>반드시 ablation: <strong>같은 변수, 같은 시점</strong>으로 비교</li>
+      </ul>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left">
+    <h3>본 시리즈의 정직한 평가 절차</h3>
+    <ul>
+      <li>baseline 4 종 (AR, MLP, LSTM, XGBoost) 와 같은 입력·같은 시점·같은 평가 윈도우로 비교</li>
+      <li>그래프 구조 자체가 예측에 기여하는지 ablation: A_random vs A_correlation</li>
+      <li>"GCN > MLP" 결과가 안 나오면 그건 (a) 그래프 의미 X, (b) 노드 변수 X, (c) 자산 간 관계가 정말 예측에 도움 X 셋 중 하나</li>
+    </ul>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · "Over-smoothing" 무슨 뜻</div>
+    <p><span class="term">Over-smoothing</span> = layer 가 깊어질수록 message passing 에 의해 모든 노드 표현이 같은 평균값에 수렴하는 현상.</p>
+    <p>직관: layer 1 에서 각 노드는 자기 + 직접 이웃 평균을 가짐. layer 2 에서 자기 + 이웃의 (이웃 포함된) 평균. ... layer K 에서는 그래프 전체가 한 점에 가까워짐.</p>
+    <p>이걸 막기 위한 트릭: (a) skip connection (residual), (b) 적은 layer (2~3), (c) 어텐션 (각 layer 가 다른 분포 학습), (d) DropEdge.</p>
+    <p>본 시리즈는 (b) 만 사용 — 2-layer GCN. 9 자산처럼 작은 그래프에선 layer 가 깊으면 과적합 위험도 함께 커진다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 11: 소규모 그래프 완화책 ====== -->
+<div class="slide" data-index="10">
+  <div class="slide-num">11 / Small-graph mitigation</div>
+  <span class="section-tag">Strategy</span>
+  <h2>소규모 그래프 <span>완화책 4 가지</span></h2>
+  <p class="lead">9 자산 그래프에서 GNN 이 baseline 을 못 이기면? 다음 옵션 중 하나로 보강.</p>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">① 어텐션 도입 (GAT)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">소수의 이웃 중에서도 시점·시장 국면별 핵심 이웃을 선별. 9 자산 시 ~ 4 head GAT 가 표준 출발점.</p>
+        <p style="color:var(--text-dim);font-size:12px;font-style:italic;">→ 학습 데이터 충분할 때만 효과</p>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">② 사전학습 + 전이</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">에너지 관련 기업 수백 개를 노드로 한 큰 그래프로 GraphSAGE 사전학습. 그 가중치를 9 자산 그래프 fine-tune 의 초기값으로 사용.</p>
+        <p style="color:var(--text-dim);font-size:12px;font-style:italic;">→ 사전학습 도메인이 충분히 비슷해야</p>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-purple">
+        <h3 class="purple">③ 서브그래프 샘플링</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">시점별로 각 노드의 k-hop neighborhood 만 추출하여 GNN 입력. 9 자산 + 60 시점 같은 환경에서 데이터 augmentation 효과.</p>
+        <p style="color:var(--text-dim);font-size:12px;font-style:italic;">→ 명시적 augmentation 으로 표본 ↑</p>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left">
+        <h3>④ 메타 학습 / Few-shot</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"여러 자산 그룹을 task 로 보고 빠르게 적응" 하는 메타 학습 (MAML 등). 작은 task 가 많은 환경에 적합.</p>
+        <p style="color:var(--text-dim);font-size:12px;font-style:italic;">→ 구현 복잡도 큼, 후속 연구로</p>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-red">
+    <h3 class="red">완화책이 다 실패할 때</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">정직한 결론: <strong>"이 도메인의 이 task 에서는 GNN 이 단순 baseline 을 능가하지 않는다"</strong> 도 valid 한 발견이다. 무리해서 GNN 을 정당화하기보다, 어떤 조건에서 GNN 이 의미 있는지를 명확히 보고하는 게 학술적 가치.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 본 시리즈는 어디까지 적용했나</div>
+    <p>① GAT 까지는 hands-on 노트북에 직접 구현. ②~④ 는 후속 연구로 둠.</p>
+    <p>이유: 9 자산 + 7 년 데이터에서 사전학습이 의미 있으려면 (b) 사전학습용 더 큰 그래프 데이터가 필요하다. 본 시리즈는 일단 baseline + GAT 로 정직하게 비교한 뒤, GNN 의 한계가 명확해지면 ②~④ 의 가치가 분명해질 것.</p>
+    <p><strong>학술적 정직성</strong>: "GNN 이 LSTM 을 못 이김" 결과도 본 서베이의 가치 있는 발견이다. 다만 그 결과의 원인 분석 (그래프 의미? 데이터 부족? 도메인 특성?) 이 함께 있어야 한다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 12: 금융 NLP 흐름 ====== -->
+<div class="slide" data-index="11">
+  <div class="slide-num">12 / Financial NLP evolution</div>
+  <span class="section-tag teal">News NLP</span>
+  <h2>금융 NLP 의 <span>3 세대</span></h2>
+  <table class="matrix-table">
+    <tr><th>세대</th><th>대표 기술</th><th>입력</th><th>출력</th><th>한계</th></tr>
+    <tr><td>사전 기반</td><td><strong>Loughran &amp; McDonald (2011)</strong></td><td>단어 빈도 (10-K, 뉴스)</td><td>감성 점수 (긍/부)</td><td>맥락 무시</td></tr>
+    <tr><td>BERT 기반</td><td><strong>FinBERT (Araci 2019)</strong></td><td>문장</td><td>pos / neu / neg 분류</td><td>금융 코퍼스 부족</td></tr>
+    <tr><td>금융 LLM</td><td><strong>BloombergGPT (Wu et al. 2023)</strong></td><td>임의 텍스트</td><td>이해·요약·분류·QA</td><td>비공개 모형, 비용 ↑</td></tr>
+  </table>
+  <div class="gap"></div>
+  <div class="three-col">
+    <div class="card accent-left">
+      <h3>Loughran-McDonald</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">10-K 보고서에서 부정적 단어 (loss, declined, ...) 의 빈도가 미래 수익률과 음의 관계. 사전 (dictionary) 만 있으면 누구나 쓸 수 있는 가장 단순한 baseline.</p>
+    </div>
+    <div class="card accent-left-orange">
+      <h3 class="orange">FinBERT</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">금융 뉴스 50만+ 로 BERT 추가 사전학습 후 금융 감성 분류 fine-tune. 무료 모델, HuggingFace 에서 사용 가능. 본 시리즈의 default 감성 모형.</p>
+    </div>
+    <div class="card accent-left-teal">
+      <h3 class="teal">BloombergGPT</h3>
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">Bloomberg 사내 코퍼스 + 공개 데이터 50B 토큰으로 학습한 50B 파라미터 GPT. 금융 task 에서 범용 LLM 능가 보고. 단점: 비공개, API 사용료.</p>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-purple">
+    <h3 class="purple">본 시리즈의 선택</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">FinBERT 를 default 로, BloombergGPT 는 후속 비교. Loughran-McDonald 사전은 baseline 으로 함께 보고 — "사전 vs BERT vs LLM" 의 3 단 비교가 정직한 평가.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · "감성 점수" 가 정확히 뭔가</div>
+    <p>일별 감성 점수 = 그날 뉴스들의 평균 감성. 모형 출력에 따라:</p>
+    <p style="margin-left:10px;"><strong>FinBERT</strong>: 각 문장에 대해 P(pos), P(neu), P(neg) 의 분포. score = P(pos) − P(neg) ∈ [−1, +1].</p>
+    <p style="margin-left:10px;"><strong>Loughran-McDonald</strong>: score = (긍정 단어 수 − 부정 단어 수) / 전체 단어 수.</p>
+    <p>이걸 시점별로 평균해 시계열로 만들고, GNN 노드 변수에 추가. 또는 graph-level integration 의 입력으로 카테고리 카운트 (war / opec / ...) 와 함께 사용.</p>
+    <p><strong>주의</strong>: 감성 점수만으론 부족. "OPEC 감산 뉴스" 와 "OPEC 증산 뉴스" 가 둘 다 같은 강도의 감성을 가질 수 있다. 본 시리즈는 감성 + 카테고리 + 외생 지표 (GPR/EPU) 를 함께 사용한다.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 13: Event extraction & 외생 지표 ====== -->
+<div class="slide" data-index="12">
+  <div class="slide-num">13 / Event extraction &amp; macro indices</div>
+  <span class="section-tag teal">News NLP</span>
+  <h2>이벤트 추출 + <span>외생 텍스트 지표</span></h2>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left">
+        <h3>Ding et al. (IJCAI 2015)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"Deep Learning for Event-Driven Stock Prediction." 뉴스 문장에서 <strong>(주체, 행위, 객체)</strong> 형태의 구조화된 이벤트를 추출 → 이벤트 임베딩으로 변환 → 주가 예측. 감성 점수보다 풍부한 이벤트 표현의 효시.</p>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">Hu et al. (WSDM 2018)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">"Listening to Chaotic Whispers." 뉴스 기사들에 대한 <strong>어텐션 기반 계층 모형</strong> — 시점별·기사별 중요도를 가변 학습. 같은 이벤트라도 시점에 따라 가중치 다름.</p>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-teal">
+        <h3 class="teal">GDELT (Leetaru, 2013-)</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">전 세계 뉴스에서 이벤트를 자동 추출 → CAMEO 코드 (300+ 이벤트 유형), 기사 톤 (Goldstein scale), 언급 빈도. <strong>100% 무료, 분 단위 업데이트</strong>. 구글 BigQuery 로 쿼리 가능.</p>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-purple">
+        <h3 class="purple">GPR &amp; EPU</h3>
+        <ul>
+          <li><strong>GPR (Caldara &amp; Iacoviello 2022 AER)</strong>: "geopolitical" + "risk" 단어 공출현 빈도. 11 개국 신문 기반. 일별 / 국가별</li>
+          <li><strong>EPU (Baker, Bloom, Davis 2016 QJE)</strong>: 경제·정책 관련 신문 기사 빈도. 정책 불확실성 측정</li>
+          <li>둘은 보완적: GPR=지정학, EPU=정책</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="card accent-left-red">
+    <h3 class="red">GPR 의 한계 (서베이가 명시)</h3>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">GPR 은 <strong>텍스트 기반</strong>이라 실제 사건 심각도가 아닌 <strong>신문 담론상의 위험 인식</strong>을 측정. 2019 Abqaiq 피격, 2022 러시아–우크라이나 전쟁 발발 같은 사건에서 GPR 은 사후적으로 반응하는 경향이 보고됐다. 즉 <strong>선행 지표가 아니다</strong>. 이걸 모르면 모형에 잘못된 신호를 학습시킨다.</p>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 어떤 지표를 언제 쓰나</div>
+    <p>본 시리즈에서 사용하는 신호의 hierarchy:</p>
+    <p style="margin-left:10px;"><strong>① 일별 감성 점수 (FinBERT)</strong> — 빠르고 가벼움. 노드 변수에 추가.</p>
+    <p style="margin-left:10px;"><strong>② 카테고리별 이벤트 카운트</strong> (events.csv 기반) — 7 일 / 30 일 rolling. 그래프 엣지 조정에 사용.</p>
+    <p style="margin-left:10px;"><strong>③ GPR / EPU</strong> — 거시 외생 변수. 모든 노드가 공유하는 global feature.</p>
+    <p style="margin-left:10px;"><strong>④ GDELT</strong> — 후속 연구. 분 단위 정밀도, 글로벌 커버리지.</p>
+    <p>네 가지를 모두 결합하면 <strong>일별 + 카테고리별 + 거시 + 글로벌</strong> 의 다층 신호가 된다. GNN 이 이 다층 신호를 어떻게 결합하는지가 통합 4 수준 (다음 슬라이드) 의 주제.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 14: 통합 4 수준 ====== -->
+<div class="slide" data-index="13">
+  <div class="slide-num">14 / Integration 4 levels</div>
+  <span class="section-tag orange">Core</span>
+  <h2>뉴스 정보 통합 — <span>4 가지 깊이</span></h2>
+  <p class="lead">서베이의 핵심 분류. 본 시리즈가 왜 graph-level 을 추구하는지의 정당화.</p>
+  <table class="matrix-table">
+    <tr><th>수준</th><th>위치</th><th>방법</th><th>장점</th><th>한계</th></tr>
+    <tr><td><strong>① Feature</strong></td><td>입력</td><td>뉴스 점수를 시계열 변수와 concat</td><td>구현 단순, 범용</td><td>관계 변화 표현 X</td></tr>
+    <tr><td><strong>② Output</strong></td><td>예측 결과</td><td>시계열·텍스트 모형 예측을 앙상블</td><td>해석 쉬움</td><td>모델 내 상호작용 X</td></tr>
+    <tr><td><strong>③ Attention</strong></td><td>모형 내부</td><td>뉴스가 어텐션 가중치에 영향 (Hu et al.)</td><td>시점·변수별 가중 가변</td><td>그래프 구조 변화 미반영</td></tr>
+    <tr><td><strong>④ Graph</strong></td><td>그래프 자체</td><td>뉴스가 노드 변수 + <strong>엣지 가중치</strong> 변경</td><td>관계 구조 변화 직접 표현</td><td>설계 어려움, 데이터 ↑</td></tr>
+  </table>
+  <div class="gap"></div>
+  <div class="card accent-left-orange">
+    <h3 class="orange">Graph-level integration — 본 시리즈의 핵심</h3>
+    <ul>
+      <li>예: <strong>지정학 위험 (GPR) 상승</strong> → WTI–Gold, WTI–DXY, WTI–VIX 가중치 ↑</li>
+      <li>예: <strong>OPEC 감산 보도 증가</strong> → WTI–Brent, WTI–Gasoline 가중치 ↑</li>
+      <li>주식 분야 REST (WWW 2021) 에서 부분 시도 / 원유 분야는 빈 영역 = 서베이 Gap B</li>
+    </ul>
+    <svg viewBox="0 0 660 200" style="width:100%;height:auto;background:#0a0e17;border-radius:6px;margin-top:12px;">
+      <!-- 4 박스 — 4 통합 수준 시각화 -->
+      <g font-family="IBM Plex Mono" font-size="10" fill="#8899b0">
+        <!-- ① Feature -->
+        <rect x="10" y="20" width="150" height="160" rx="6" fill="#1a2234" stroke="#3b6fd4" stroke-width="1.5"/>
+        <text x="85" y="38" text-anchor="middle" fill="#3b6fd4" font-weight="700">① Feature</text>
+        <rect x="25" y="55" width="120" height="22" fill="#0f1419" stroke="#1e2d45"/>
+        <text x="85" y="70" text-anchor="middle" fill="#e6edf5">[r_t, news_t]</text>
+        <text x="85" y="95" text-anchor="middle">↓</text>
+        <rect x="25" y="105" width="120" height="22" fill="#0f1419" stroke="#3b6fd4"/>
+        <text x="85" y="120" text-anchor="middle" fill="#3b6fd4">LSTM/MLP/GCN</text>
+        <text x="85" y="145" text-anchor="middle">↓</text>
+        <text x="85" y="165" text-anchor="middle" fill="#e07b39">ŷ_{t+1}</text>
+        <!-- ② Output -->
+        <rect x="170" y="20" width="150" height="160" rx="6" fill="#1a2234" stroke="#4ecca3" stroke-width="1.5"/>
+        <text x="245" y="38" text-anchor="middle" fill="#4ecca3" font-weight="700">② Output</text>
+        <rect x="180" y="55" width="55" height="22" fill="#0f1419" stroke="#1e2d45"/><text x="208" y="70" text-anchor="middle" fill="#e6edf5">TS</text>
+        <rect x="255" y="55" width="55" height="22" fill="#0f1419" stroke="#1e2d45"/><text x="283" y="70" text-anchor="middle" fill="#e6edf5">News</text>
+        <text x="208" y="95" text-anchor="middle">↓</text><text x="283" y="95" text-anchor="middle">↓</text>
+        <rect x="180" y="105" width="55" height="22" fill="#0f1419" stroke="#4ecca3"/><text x="208" y="120" text-anchor="middle" fill="#4ecca3">ŷ¹</text>
+        <rect x="255" y="105" width="55" height="22" fill="#0f1419" stroke="#4ecca3"/><text x="283" y="120" text-anchor="middle" fill="#4ecca3">ŷ²</text>
+        <text x="245" y="148" text-anchor="middle">α·ŷ¹+(1−α)·ŷ²</text>
+        <text x="245" y="170" text-anchor="middle" fill="#e07b39">앙상블</text>
+        <!-- ③ Attention -->
+        <rect x="330" y="20" width="150" height="160" rx="6" fill="#1a2234" stroke="#c084fc" stroke-width="1.5"/>
+        <text x="405" y="38" text-anchor="middle" fill="#c084fc" font-weight="700">③ Attention</text>
+        <text x="405" y="60" text-anchor="middle" fill="#e6edf5">news_t</text>
+        <text x="405" y="80" text-anchor="middle">↓</text>
+        <rect x="345" y="90" width="120" height="22" fill="#0f1419" stroke="#c084fc"/>
+        <text x="405" y="105" text-anchor="middle" fill="#c084fc">α_t = softmax(...)</text>
+        <text x="405" y="130" text-anchor="middle">↓</text>
+        <text x="405" y="150" text-anchor="middle" fill="#e6edf5">Σ α_t · h_t</text>
+        <text x="405" y="170" text-anchor="middle" fill="#e07b39">attention 가중</text>
+        <!-- ④ Graph -->
+        <rect x="490" y="20" width="160" height="160" rx="6" fill="#1a2234" stroke="#e07b39" stroke-width="2"/>
+        <text x="570" y="38" text-anchor="middle" fill="#e07b39" font-weight="700">④ Graph (★)</text>
+        <text x="570" y="58" text-anchor="middle" fill="#e6edf5">news category 도착</text>
+        <text x="570" y="78" text-anchor="middle">↓</text>
+        <rect x="510" y="88" width="120" height="22" fill="#0f1419" stroke="#e07b39"/>
+        <text x="570" y="103" text-anchor="middle" fill="#e07b39">A^(t)_ij ← f(news, A)</text>
+        <text x="570" y="125" text-anchor="middle">↓</text>
+        <text x="570" y="145" text-anchor="middle" fill="#e6edf5">엣지 가중치 변경</text>
+        <text x="570" y="165" text-anchor="middle" fill="#e07b39">관계 구조 자체 변경</text>
+      </g>
+    </svg>
+    <p style="color:var(--text-dim);font-size:12px;margin-top:6px;line-height:1.5;text-align:center;">①~③ 은 입력·출력·가중치만 변경. ④ 만이 그래프의 <strong>엣지 가중치/연결 구조 자체</strong>를 변경 → 자산 간 관계 변화를 직접 표현.</p>
+  </div>
+  <div class="gap"></div>
+  <div class="two-col">
+    <div class="card accent-left-teal">
+      <h3 class="teal">A. 수작업 규칙 (rule-based)</h3>
+      <ul>
+        <li>카테고리별 사전 정의 규칙</li>
+        <li>+ 해석 가능, 도메인 지식 직접 반영</li>
+        <li>− 연구자 사전 가정 강함, 새 사건 일반화 어려움</li>
+      </ul>
+    </div>
+    <div class="card accent-left-purple">
+      <h3 class="purple">B. 학습 기반 (data-driven)</h3>
+      <ul>
+        <li>GAT 어텐션, 또는 별도 edge predictor</li>
+        <li>+ 데이터에서 자동 학습</li>
+        <li>− 해석성 낮음, 데이터 적으면 오버피팅</li>
+      </ul>
+    </div>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · 왜 graph-level 인가</div>
+    <p>네 가지 수준은 하나가 다른 하나보다 무조건 좋다는 게 아니다. 각자 다른 가설에 기반.</p>
+    <p style="margin-left:10px;"><strong>Feature 수준</strong>: 뉴스가 <strong>가격 자체</strong>에 직접 영향. 이미 잘 알려진 baseline.</p>
+    <p style="margin-left:10px;"><strong>Attention 수준</strong>: 뉴스가 <strong>모형의 가중치 분포</strong>에 영향. 어떤 시점에 더 집중할지를 정함.</p>
+    <p style="margin-left:10px;"><strong>Graph 수준</strong>: 뉴스가 <strong>자산 간 관계 구조</strong>에 영향. "이 사건 후엔 WTI 가 평소엔 무관했던 Gold 와 갑자기 강한 관계가 된다" 같은 시변 관계 변화를 직접 표현.</p>
+    <p>본 시리즈가 graph-level 을 선택하는 이유: <strong>"이벤트가 자산 간 관계를 바꾼다"</strong> 는 가설이 (a) 도메인 직관에 맞고, (b) DCC-GARCH 같은 계량경제 토대가 있고, (c) 주식 도메인 REST 에서 일부 검증된 가설.</p>
+    <p>그러나 이 가설이 <strong>원유 도메인에서 검증된 적이 거의 없다</strong>. 이게 서베이 Gap B 이며 본 시리즈의 직접 contribution.</p>
+  </div>
+</div>
+
+<!-- ====== SLIDE 15: Recap ====== -->
+<div class="slide" data-index="14">
+  <div class="slide-num">15 / Recap</div>
+  <span class="section-tag">Recap</span>
+  <h2>Deck 2 정리 + <span>Deck 3 예고</span></h2>
+  <div class="two-col">
+    <div>
+      <div class="card accent-left">
+        <h3>Deck 2 핵심 7 줄</h3>
+        <ul>
+          <li><strong>GCN</strong> — 평균 message passing + 학습 가능한 선형 변환. 2-layer 가 표준</li>
+          <li><strong>GAT</strong> — 어텐션으로 핵심 이웃 선별. 9 자산 같은 작은 그래프에서 의미</li>
+          <li><strong>GraphSAGE</strong> — inductive + 샘플링. 사전학습 + 전이 시나리오에 적합</li>
+          <li><strong>TGN, EvolveGCN</strong> — 동적 그래프 SOTA. 후속 연구로</li>
+          <li><strong>주식 GNN 4 편</strong> (Feng, HATS, Sawhney, REST) — 본 시리즈의 토대</li>
+          <li><strong>금융 NLP 3 세대</strong> — Loughran-McDonald → FinBERT → BloombergGPT</li>
+          <li><strong>통합 4 수준</strong> 중 graph-level 이 본 시리즈 핵심 (Gap B)</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card accent-left-orange">
+        <h3 class="orange">자기 점검 5 문항</h3>
+        <ul>
+          <li>GCN 의 D̃<sup>−1/2</sup> 정규화가 왜 필요한지 한 줄로 설명할 수 있나?</li>
+          <li>GAT 의 어텐션이 GCN 의 차수 정규화 가중치와 어떻게 다른가?</li>
+          <li>주식 도메인 REST 가 본 시리즈에 왜 가장 가까운 reference 인가?</li>
+          <li>FinBERT vs BloombergGPT 의 차이를 두 줄로 적을 수 있나?</li>
+          <li>통합 4 수준 중 graph-level 만이 답할 수 있는 질문은 무엇인가?</li>
+        </ul>
+      </div>
+      <div class="gap"></div>
+      <div class="card accent-left-purple">
+        <h3 class="purple">다음 Deck 3 — Evaluation</h3>
+        <p style="color:var(--text-dim);font-size:13px;line-height:1.6;">사건 연구 (MacKinlay 1997) · 이벤트 윈도우 ±30 · held-out event 평가 · unseen-event robustness 3 축 (novelty / OOD detection · held-out · uncertainty) · 그래프 이상 탐지 (DOMINANT, CoLA) · conformal prediction · 4 가지 연구 공백 (Gap A~D).</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-explanation">
+    <div class="exp-title">슬라이드 설명 · Deck 2 가 끝나면 다음에 할 일</div>
+    <p>이론적으로 Deck 2 까지 이해했다면 본 시리즈의 모형 설계는 끝났다. <strong>9 자산 동적 그래프 + 뉴스 인식 엣지 조정 + GCN/GAT 학습</strong>이라는 한 줄을 자기 언어로 설명할 수 있는지 자기 점검하자.</p>
+    <p>그러나 모형 설계만으론 불완전하다. 어떻게 평가할 것인가? <strong>전체 평균 정확도</strong>만 보고하면 위기 시 무너지는 모형이 통과한다. 본 시리즈의 진짜 contribution 은 평가 프로토콜이다.</p>
+    <p>Deck 3 이 다루는 것: <strong>"이벤트 구간에서 모형이 강건한가" → "훈련에서 본 적 없는 이벤트에 대해서도 강건한가" → "그러면 운영 중 unseen 이벤트를 자동 감지해서 신뢰 구간을 넓히는 메커니즘이 필요하지 않나"</strong>. 평가 → 진단 → 개입의 흐름.</p>
+    <p>학술적으로 가장 힘든 부분이지만 본 시리즈의 가장 차별화된 기여이기도 하다. Deck 3 으로 이어가자.</p>
+  </div>
+</div>
+</div><!-- end deck -->
+
+<div class="progress" id="progress"></div>
+<div class="slide-counter" id="slide-counter">01 / 15</div>
+<div class="nav-hint">← → or click · HOME/END</div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+let current = 0;
+const total = slides.length;
+const counter = document.getElementById('slide-counter');
+
+function goTo(idx) {
+  if (idx < 0 || idx >= total) return;
+  slides[current].classList.remove('active');
+  current = idx;
+  slides[current].classList.add('active');
+  document.getElementById('progress').style.width = ((current + 1) / total * 100) + '%';
+  counter.textContent = String(current+1).padStart(2,'0') + ' / ' + String(total).padStart(2,'0');
+}
+goTo(0);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goTo(current + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(current - 1); }
+  if (e.key === 'Home') goTo(0);
+  if (e.key === 'End') goTo(total - 1);
+});
+
+document.addEventListener('click', e => {
+  if (e.target.closest('button, input, pre, code')) return;
+  const x = e.clientX;
+  if (x > window.innerWidth * 0.5) goTo(current + 1);
+  else goTo(current - 1);
+});
+
+// === BACKGROUND ANIMATION ===
+const bgC = document.getElementById('bg-canvas');
+const bgCtx = bgC.getContext('2d');
+function resizeBg() { bgC.width = window.innerWidth; bgC.height = window.innerHeight; }
+resizeBg();
+window.addEventListener('resize', resizeBg);
+
+const bgNodes = Array.from({length: 35}, () => ({
+  x: Math.random() * bgC.width, y: Math.random() * bgC.height,
+  vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3,
+  r: 1.5 + Math.random() * 2
+}));
+
+function drawBg() {
+  bgCtx.clearRect(0, 0, bgC.width, bgC.height);
+  // edges
+  for (let i = 0; i < bgNodes.length; i++) {
+    for (let j = i + 1; j < bgNodes.length; j++) {
+      const a = bgNodes[i], b = bgNodes[j];
+      const d = Math.hypot(a.x-b.x, a.y-b.y);
+      if (d < 160) {
+        bgCtx.strokeStyle = 'rgba(59,111,212,' + (0.25*(1-d/160)) + ')';
+        bgCtx.lineWidth = 0.5;
+        bgCtx.beginPath();
+        bgCtx.moveTo(a.x, a.y);
+        bgCtx.lineTo(b.x, b.y);
+        bgCtx.stroke();
+      }
+    }
+  }
+  // nodes
+  for (const n of bgNodes) {
+    bgCtx.fillStyle = 'rgba(78,204,163,0.6)';
+    bgCtx.beginPath();
+    bgCtx.arc(n.x, n.y, n.r, 0, Math.PI*2);
+    bgCtx.fill();
+    n.x += n.vx; n.y += n.vy;
+    if (n.x < 0 || n.x > bgC.width) n.vx *= -1;
+    if (n.y < 0 || n.y > bgC.height) n.vy *= -1;
+  }
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+</script>
+</body>
+</html>
